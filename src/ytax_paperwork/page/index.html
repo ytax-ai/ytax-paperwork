@@ -1,0 +1,342 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 TRIPLE J AI LLC
+  SPDX-License-Identifier: AGPL-3.0-only
+  Contains original software from the ytax project.
+  See LICENSING.md and legal/ADDITIONAL-TERMS.md at the root of this distribution.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ytax-paperwork</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <h1>ytax-paperwork</h1>
+  <p class="lede">Hide the names, addresses and identification numbers in your tax documents, then
+    turn them into Markdown text. Everything happens on this computer; nothing is sent anywhere.</p>
+  <button id="quit" type="button" class="quiet">Close ytax-paperwork</button>
+</header>
+<main id="flow">
+  <p id="closed" class="closed" hidden>ytax-paperwork has closed. You can close this tab.</p>
+  <div id="job-guard" class="job-guard" role="alert" hidden>
+    <span id="job-guard-said"></span>
+    <button type="button" id="job-guard-stop"></button>
+    <button type="button" id="job-guard-stay" class="quiet">Stay on this step</button>
+  </div>
+  <nav id="tabs" class="tabs" aria-label="Steps">
+    <button type="button" class="tab" data-go="1"><span class="num">1</span>Your folder</button>
+    <button type="button" class="tab" data-go="2"><span class="num">2</span>Your originals</button>
+    <div class="tab-group" id="rules-group">
+      <button type="button" class="tab" data-go="3"><span class="num">3</span>What to hide</button>
+      <span class="subtabs" role="group" aria-label="What to hide, part by part">
+        <button type="button" class="subtab" data-sub="a">Your rules</button>
+        <button type="button" class="subtab" data-sub="b">Find private information</button>
+      </span>
+    </div>
+    <button type="button" class="tab" data-go="4"><span class="num">4</span>Redact the files</button>
+    <button type="button" class="tab" data-go="5"><span class="num">5</span>Markdown</button>
+  </nav>
+
+  <section id="folder-step" class="panel" data-tab="1" aria-labelledby="folder-h">
+    <h2 id="folder-h">Your working folder</h2>
+    <p>Any folder you choose. Your original documents go in its <code>originals</code> folder and are
+      never changed; the copies with identifiers hidden are written to its <code>redacted</code>
+      folder, and their Markdown to <code>redacted-md</code>. Give an AI assistant only what is in
+      those two.</p>
+    <div class="bar-row">
+      <input id="folder" type="text" spellcheck="false" aria-label="Working folder">
+      <button id="browse" type="button" class="quiet">Browse…</button>
+      <button id="use-folder" type="button">Use this folder</button>
+    </div>
+    <p id="folder-error" class="error" hidden></p>
+    <p id="folder-now" class="done-line" hidden></p>
+    <p id="folder-rules-unreadable" class="error" hidden></p>
+    <div class="steps-nav"><span></span><button type="button" data-go="2">Next: Your originals</button></div>
+  </section>
+
+  <section id="originals-step" class="panel" data-tab="2" aria-labelledby="originals-h" hidden>
+    <h2 id="originals-h">Your original documents</h2>
+    <p>Put your original tax documents (PDFs, scans, photos) in <code id="originals-path"></code>,
+      then <button id="look-again" type="button" class="link">look again</button>.</p>
+    <ul id="originals" class="files"></ul>
+    <div class="steps-nav"><button type="button" data-go="1" class="quiet">Back</button>
+      <button type="button" data-go="3">Next: What to hide</button></div>
+  </section>
+
+  <section id="rules-step" class="panel" data-tab="3" aria-labelledby="rules-h" hidden>
+    <div class="heading-row">
+      <h2 id="rules-h">What to hide</h2>
+      <button id="rules-help" type="button" class="quiet" aria-haspopup="dialog">Help</button>
+    </div>
+    <p>Kept in <code>pii-rules.json</code> in the working folder. It holds your identifiers, so
+      never share it.</p>
+    <p id="rules-error" class="error" hidden></p>
+    <p id="rules-unreadable" class="error" hidden></p>
+
+    <div class="subpanel" data-sub="a">
+      <h3>A string or a regular expression of your own</h3>
+      <p>A string is hidden wherever it is printed, in any letter case. A regular expression hides
+        every text it matches.</p>
+      <ul id="own-rules" class="rules"></ul>
+      <div class="rule-add">
+        <input id="new-own" type="text" spellcheck="false" aria-label="A string or a regular expression"
+               placeholder="A name, a number, or a regular expression">
+        <button id="add-literal" type="button">Add as a string</button>
+        <button id="add-pattern" type="button" class="quiet">Add as a regular expression</button>
+      </div>
+      <details class="name-picker">
+        <summary>Suggest name variations</summary>
+        <form id="name-variations-form">
+          <div class="bar-row">
+            <label>Given names <input id="name-given" type="text" autocomplete="off" spellcheck="false" required></label>
+            <label>Family name <input id="name-family" type="text" autocomplete="off" spellcheck="false" required></label>
+            <button id="name-suggest" type="submit" class="quiet">Suggest variations</button>
+          </div>
+        </form>
+        <p id="name-note" class="note" role="status"></p>
+        <div id="name-choices" hidden>
+          <ul id="name-results" class="rules ticks"></ul>
+          <button id="name-add" type="button" disabled>Add selected names as strings</button>
+        </div>
+      </details>
+
+      <h3>Labels</h3>
+      <p>What is printed for a label is hidden in every document: the lines under it, down to the
+        next label, the text after it on its own line when it ends with a colon
+        (<code>Name: Jordan Sample</code>), and a number printed beside it
+        (<code>Account No. 1234-5678</code>). A label that names the payer's side only (the payer,
+        the employer, the partnership) is left alone.</p>
+      <label class="tick-all-rules"><input type="checkbox" id="labels-all"> Select all labels</label>
+      <ul id="labels" class="rules ticks"></ul>
+      <div class="rule-add">
+        <input id="new-label" type="text" spellcheck="false" aria-label="A label of your own"
+               placeholder="A label as it is printed, such as Member ID">
+        <button id="add-label" type="button">Add</button>
+      </div>
+
+      <h3>Patterns</h3>
+      <p>A pattern hides every text of its shape, wherever it is printed. A broad pattern also
+        hides figures the return needs: never one for every date, every ZIP code or every run of
+        digits.</p>
+      <label class="tick-all-rules"><input type="checkbox" id="patterns-all"> Select all patterns</label>
+      <ul id="patterns" class="rules ticks"></ul>
+
+      <p class="note">ytax-paperwork comes with a sample rules file, <code>pii-rules-sample.json</code>:
+        every label and pattern above, and made-up strings to show their form.</p>
+      <div class="steps-nav"><button type="button" data-go="2" class="quiet">Back</button>
+        <button type="button" data-sub-go="b">Next: Find private information</button></div>
+    </div>
+
+    <div class="subpanel" data-sub="b" hidden>
+      <h3>Find private information</h3>
+      <p id="detect-rules" class="note" role="status">Find uses the strings, labels, and patterns in Your rules.</p>
+      <div class="found-tools">
+        <button id="detect" type="button">Find private information</button>
+        <span id="detect-note" class="note" role="status"></span>
+      </div>
+      <div id="detect-job" class="job" role="status" hidden>
+        <progress max="1" value="0" aria-label="Finding private information"></progress><span class="job-said"></span>
+        <button type="button" class="job-stop quiet">Stop</button>
+      </div>
+      <p id="review-error" class="error" role="alert" hidden></p>
+      <div id="review-panel" hidden>
+        <p>Tick an area to hide it in the review. Untick it to remove that mark. Your rules still apply when making copies.</p>
+        <div class="found-tools">
+          <label>Document <select id="review-file"></select></label>
+          <button id="review-open" type="button" class="quiet">Open page</button>
+        </div>
+        <div class="found-wrap">
+          <table class="found"><thead><tr><th>Field</th><th>Page</th><th scope="col"><label><input id="review-all" type="checkbox"> Hide all shown</label></th></tr></thead>
+            <tbody id="review-rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <p>Your rules apply reusable strings across documents.</p>
+      <div class="found-tools">
+        <button id="suggest" type="button" class="quiet">Suggest strings from your labels and patterns</button>
+        <span id="suggest-note" class="note" role="status"></span>
+      </div>
+      <div id="find-job" class="job" role="status" hidden>
+        <progress max="1" value="0" aria-label="Finding"></progress><span class="job-said"></span>
+        <button type="button" class="job-stop quiet">Stop</button>
+      </div>
+      <div id="suggestions" hidden>
+        <div class="found-wrap">
+          <table class="found">
+            <thead><tr><th class="pick"><input type="checkbox" id="tick-all"
+              aria-label="Tick or untick every suggestion" title="Tick or untick every suggestion"></th>
+              <th>Found</th><th>What it looks like</th><th>Where</th></tr></thead>
+            <tbody id="suggestion-rows"></tbody>
+          </table>
+        </div>
+        <div class="found-tools">
+          <button id="add-ticked" type="button">Add the ticked ones</button>
+          <span id="added-note" class="note" role="status"></span>
+        </div>
+      </div>
+      <div class="steps-nav"><button type="button" data-sub-go="a" class="quiet">Back</button>
+        <button type="button" data-go="4">Next: Redact the files</button></div>
+    </div>
+  </section>
+
+  <dialog id="review-dialog" aria-labelledby="review-title">
+    <h2 id="review-title">Review original</h2>
+    <p id="review-page-label"></p>
+    <div class="found-tools">
+      <button id="review-prev" type="button" class="quiet">Previous page</button>
+      <button id="review-next" type="button" class="quiet">Next page</button>
+      <button id="review-close" type="button" class="quiet">Close preview</button>
+    </div>
+    <p id="review-preview-error" class="error" role="alert" hidden></p>
+    <p id="review-mark-note">Drag on the page to mark an area to hide.</p>
+    <canvas id="review-canvas" aria-label="Original page preview"></canvas>
+    <div id="review-actions">
+      <button id="review-draw-save" type="button" disabled>Hide marked area</button>
+      <button id="review-confirm-empty" type="button" class="quiet" disabled>Confirm no redaction needed</button>
+    </div>
+  </dialog>
+
+  <dialog id="help-dialog" aria-labelledby="help-h">
+    <h2 id="help-h">What to hide: the kinds of rule</h2>
+    <dl class="help">
+      <dt>A label</dt>
+      <dd>A caption printed on a form, such as <em>Employee's name</em>. What is printed for it is
+        hidden in every document: the lines under it, the text after its colon, a number beside it.</dd>
+      <dt>A pattern</dt>
+      <dd>A shape of text, such as a social security number. Every text of that shape is hidden,
+        wherever it is printed.</dd>
+      <dt>A string</dt>
+      <dd>One exact text, such as a name or an account number, hidden wherever it is printed, in any
+        letter case. Each way it is written is a string of its own.</dd>
+      <dt>A regular expression</dt>
+      <dd>A pattern written out in Python's regular-expression notation: <code id="help-regex">\d{3}-\d{2}-\d{4}</code>
+        matches <code id="help-example">123-45-6789</code>: three digits, a dash, two digits, a dash, four digits. Every text it matches is hidden.</dd>
+      <dt>Suggest strings from your labels and patterns</dt>
+      <dd id="help-suggest-definition">Reads your originals with the ticked labels and patterns. You can review the matches
+        and add them as strings.</dd>
+      <dt>The rules file</dt>
+      <dd>Everything on this step is kept in <code>pii-rules.json</code> in the working folder. It
+        holds your identifiers: never share it.</dd>
+    </dl>
+    <div class="steps-nav"><span></span><button id="help-close" type="button">Close</button></div>
+  </dialog>
+
+  <section id="make-step" class="panel" data-tab="4" aria-labelledby="make-h" hidden>
+    <h2 id="make-h">Redact the files</h2>
+    <p id="make-review-notice" class="held" hidden><span id="make-review-said"></span>
+      <button id="make-review-open" type="button" class="quiet" data-sub-go="b">Find private information</button>
+    </p>
+    <p>Each original is copied into <code>redacted</code> with every rule's matches removed. A scan
+      or a photo is copied as pictures, each match painted out. A picture in a PDF (a logo, a
+      signature, a scanned part) is read by OCR: a match in it is painted black, and a picture OCR
+      reads no words in is taken out of the copy. A fillable form's fields are made part of the
+      page first, and a tagged PDF's accessibility tags are taken off. A PDF in which no rule
+      matches anything, read by its text and read again another way, is copied over unchanged,
+      so <code>redacted</code> holds it too; a scan or a photo no rule matches in is not (OCR can
+      miss a name), nor is one ytax-paperwork cannot read or redact.</p>
+    <p><label><input id="blackout-pictures" type="checkbox"> Take out pictures OCR reads no words
+      in, and black out where they were</label> (<code>blackout_unreadable_pictures</code> in
+      <code>pii-rules.json</code>). Without it, such a picture is blanked where it is drawn, and one
+      still drawn is named below; with it, the picture's object is taken off the page and its place
+      covered black, and a picture under or over it goes with it.</p>
+    <div class="found-tools">
+      <button id="redact" type="button">Write the copies with identifiers hidden</button>
+      <button id="redact-ticked" type="button" hidden disabled>Redact the ticked files again</button>
+      <span id="redact-note" class="note" role="status"></span>
+    </div>
+    <div id="make-job" class="job" role="status" hidden>
+      <progress max="1" value="0" aria-label="Copying"></progress><span class="job-said"></span>
+      <button type="button" class="job-stop quiet">Stop</button>
+    </div>
+    <p id="redact-error" class="error" hidden></p>
+    <div class="found-wrap">
+      <table id="report" class="found report" hidden>
+        <caption id="redo-hint" class="note">To redact a file again (after a rule or the setting
+          above changes), tick it under Redact again, then click Redact the ticked files again.
+          Only the ticked files' copies are written again; the others are left as they are.</caption>
+        <thead><tr><th>Redact again</th><th>Original</th><th>Copy in redacted</th><th>What was done</th></tr></thead>
+        <tbody id="report-rows"></tbody>
+      </table>
+    </div>
+    <p class="caution">Before you share a copy, open it and read every page: headers, footers,
+      signatures and codes included. Search it for your names and numbers. A copy can still
+      identify you through what is left on it. The report, <code>PRIVATE-redaction-report.json</code>,
+      names your originals: never share it.</p>
+    <div class="steps-nav"><button type="button" data-go="3" class="quiet">Back</button>
+      <button type="button" data-go="5">Next: Markdown</button></div>
+  </section>
+
+  <section id="markdown-step" class="panel" data-tab="5" aria-labelledby="markdown-h" hidden>
+    <h2 id="markdown-h">Markdown</h2>
+    <p>The text of each document, laid out as it is on the page, for an AI assistant or another
+      program to read. A scan is read by OCR, so check its numbers against the copy.</p>
+    <fieldset class="choices">
+      <legend>Make Markdown of</legend>
+      <label class="tick"><input type="checkbox" id="md-redacted" name="md-source" value="redacted">
+        The redacted copies, into <code>redacted-md</code></label>
+      <label class="tick"><input type="checkbox" id="md-originals" name="md-source" value="originals">
+        The originals, into <code>originals-md</code>: not redacted, so it stays on this computer</label>
+    </fieldset>
+    <div class="found-tools">
+      <button id="markdown" type="button">Make Markdown</button>
+      <span id="markdown-note" class="note" role="status"></span>
+    </div>
+    <div id="markdown-job" class="job" role="status" hidden>
+      <progress max="1" value="0" aria-label="Making Markdown"></progress><span class="job-said"></span>
+      <button type="button" class="job-stop quiet">Stop</button>
+    </div>
+    <p id="markdown-error" class="error" hidden></p>
+    <div id="markdown-files"></div>
+
+    <h3 id="ai-h">Or have an AI assistant write the Markdown</h3>
+    <p>An AI model may read a scan or a page layout that the reading here does not. Give it a
+      redacted copy from <code>redacted</code>, never an original: what you chose to hide is not in
+      the copy. The copy hides only what your rules match, so look it over before you send it. An
+      online AI service receives the copy on its own servers, under its own terms; a model on this
+      computer keeps it here.</p>
+    <ol class="ai-steps">
+      <li>Attach the redacted copy, and send the prompt below with it.</li>
+      <li>Save the Markdown file it gives you in <code>redacted-md</code>, named with the copy's name
+        and <code>.md</code> at the end: <code>W-2.md</code> for <code>W-2.pdf</code>, in the same
+        subfolder. It takes the place of the Markdown made here; Make Markdown again writes over it.</li>
+      <li>Look the file over beside the copy: a figure the assistant changed or left out stays that
+        way in the file.</li>
+    </ol>
+    <label for="ai-prompt" class="prompt-label">The prompt</label>
+    <textarea id="ai-prompt" readonly rows="14" spellcheck="false">Transcribe the attached document to Markdown, exactly as printed. Do not interpret, summarize, calculate or correct anything.
+
+- Start each page with a heading: ## Page 1, ## Page 2, and so on.
+- Keep every printed label and every figure word for word and digit for digit, including box and line numbers (for example "5 Interest income" or "Line 1").
+- Put each box's number, caption and amount together on one line or in one table row, the way the form pairs them. Never list the captions in one place and the amounts in another.
+- Write each amount exactly as printed: its sign, commas, decimal point and parentheses.
+- If a box is printed empty, leave its amount empty. If a figure cannot be read, write [unreadable]. If it is covered or blacked out, write [redacted]. Do not guess a figure.
+- Show a check box as [x] when it is checked and [ ] when it is not.
+- Include every page: letters, statements, the form itself and its instructions.
+- Put the transcription in a downloadable Markdown file only.</textarea>
+    <div class="found-tools">
+      <button id="ai-prompt-copy" type="button" class="quiet">Copy the prompt</button>
+      <span id="ai-prompt-note" class="note" role="status"></span>
+    </div>
+    <div class="steps-nav"><button type="button" data-go="4" class="quiet">Back</button><span></span></div>
+  </section>
+  <footer class="page-end">
+    <span class="steps-save">
+      <button id="steps-save" type="button" class="quiet">Save the steps for a report</button>
+      <span id="steps-note" class="note" role="status"></span>
+    </span>
+    <button id="quit-bottom" type="button" class="quiet">Close ytax-paperwork</button>
+  </footer>
+  <p class="note">The steps you take here (which button, tab or tick, never what you type or a
+    name, number or file name) are kept in <code>ytax-paperwork-steps.jsonl</code> in the working folder,
+    to follow a problem back.</p>
+  <p class="note" id="license-note">ytax-paperwork is licensed under the GNU Affero General Public
+    License, version 3 only: <code>LICENSE</code> and <code>LICENSING.md</code> beside the program.
+    Its source: <code>ytax-paperwork-&lt;version&gt;-source.zip</code>, offered beside the package where
+    it was downloaded, and github.com/ytax-ai/ytax-paperwork.</p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

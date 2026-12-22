@@ -1,0 +1,45 @@
+# Copyright (c) 2026 TRIPLE J AI LLC
+# SPDX-License-Identifier: AGPL-3.0-only
+# Contains original software from the ytax project.
+# See LICENSING.md and legal/ADDITIONAL-TERMS.md at the root of this distribution.
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ytax-paperwork"
+dynamic = ["version"]
+description = "Hide identifiers in tax documents (PDF or image) and read them into layout-keeping Markdown"
+readme = "README.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "LICENSING.md", "legal/*.md"]
+requires-python = ">=3.11"
+dependencies = [
+    "rapidocr==3.9.2",
+    "onnxruntime==1.30.0",
+    "omegaconf==2.4.0",
+    "pdfplumber==0.11.10",
+    "pypdfium2==5.9.0",
+    "pillow==12.3.0",
+    "PyMuPDF==1.28.2",
+]
+
+[project.scripts]
+ytax-paperwork = "ytax_paperwork.cli:main"
+
+[project.gui-scripts]
+ytax-paperwork-gui = "ytax_paperwork.cli:gui"
+
+[tool.setuptools.dynamic]
+version = { attr = "ytax_paperwork.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"ytax_paperwork.page" = ["*.html", "*.js", "*.css"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

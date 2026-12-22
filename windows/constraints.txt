@@ -1,0 +1,41 @@
+# Copyright (c) 2026 TRIPLE J AI LLC
+# SPDX-License-Identifier: AGPL-3.0-only
+# Contains original software from the ytax project.
+# See LICENSING.md and legal/ADDITIONAL-TERMS.md at the root of this distribution.
+#
+# Every package the Windows build installs, at the version windows/build.py was last proved with
+# (pip install -c): the package ships exactly these, and third-party-sources.json names their
+# native parts at these versions.
+altgraph==0.17.5
+certifi==2026.10.23
+cffi==2.1.1
+charset-normalizer==3.5.2
+colorama==0.4.6
+colorlog==6.12.0
+cryptography==50.0.2
+flatbuffers==25.12.19
+idna==3.20
+numpy==2.5.5
+omegaconf==2.4.0
+onnxruntime==1.30.0
+opencv-python==5.1.0.95
+packaging==26.3
+pdfminer.six==20260107
+pdfplumber==0.11.10
+pefile==2023.2.7
+pillow==12.3.0
+protobuf==7.36.2
+pyclipper==1.4.0
+pycparser==3.12
+pyinstaller==6.16.0
+pyinstaller-hooks-contrib==2026.10
+pymupdf==1.28.2
+pypdfium2==5.9.0
+pywin32-ctypes==0.2.3
+PyYAML==6.0.3
+rapidocr==3.9.2
+requests==2.34.2
+shapely==2.2.0
+six==1.17.0
+tqdm==4.70.1
+urllib3==2.8.0

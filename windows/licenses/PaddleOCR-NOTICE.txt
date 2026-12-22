@@ -1,0 +1,13 @@
+PaddleOCR model attribution
+
+The PP-OCR model weights bundled with RapidOCR originate from PaddleOCR.
+Copyright in the upstream weights belongs to Baidu and/or the applicable
+PaddleOCR rights holders. RapidOCR distributes the ONNX conversions.
+The bundled model files are PP-OCRv6_det_small.onnx,
+PP-OCRv6_rec_small.onnx, and ch_ppocr_mobile_v2.0_cls_mobile.onnx.
+The models are licensed under the Apache License, Version 2.0. See
+Apache-2.0.txt in this directory for the license text.
+
+PaddleOCR project: https://github.com/PaddlePaddle/PaddleOCR
+RapidOCR model provenance and attribution:
+https://rapidai.github.io/RapidOCRDocs/main/en/model_licenses/

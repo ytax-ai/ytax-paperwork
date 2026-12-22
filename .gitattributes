@@ -1,0 +1,13 @@
+# Development-only files that `git archive` leaves out of a release's source and the public
+# snapshot (docs/PUBLIC-SNAPSHOT.md): standalone development audits and maintainer notes.
+CLAUDE.md export-ignore
+docs/MEASURING.md export-ignore
+scripts/roundtrip.py export-ignore
+scripts/redact_roundtrip.py export-ignore
+scripts/review_corpus_keep.json export-ignore
+scripts/review_corpus_identifiers.json export-ignore
+scripts/page_walkthrough.py export-ignore
+scripts/windows_uat.py export-ignore
+tests/test_roundtrip.py export-ignore
+# the commit a `git archive` is of, written into it (windows/build.py names it in VERSION.json)
+COMMIT export-subst

@@ -1,0 +1,36 @@
+{
+  "about": "A sample of pii-rules.json: copy it into your working folder as pii-rules.json, put your own strings in literals, keep the labels and patterns you want, put in keep any string a label or pattern finds that is to stay printed, then set configured to true. Every string here is made up.",
+  "configured": false,
+  "literals": [
+    "Jordan Sample",
+    "Sample, Jordan",
+    "J. Sample",
+    "17 Example Lane",
+    "Springfield, ST 00000",
+    "900-28-0013",
+    "900280013",
+    "XXX-XX-0013",
+    "jordan.sample@example.com"
+  ],
+  "labels": [
+    "Name",
+    "Address",
+    "Social security number",
+    "Identification number",
+    "Account number",
+    "Control number",
+    "Telephone",
+    "E-mail",
+    "Date of birth"
+  ],
+  "patterns": [
+    "(?<![\\dA-Za-z])\\d{3}-\\d{2}-\\d{4}(?![\\dA-Za-z])",
+    "(?<![\\w*])(?:[Xx*]{3}-[Xx*]{2}-|\\*{5})\\d{4}(?!\\d)",
+    "(?<![\\dA-Za-z-])\\d{2}-\\d{7}(?![\\dA-Za-z])",
+    "(?<!\\d)(?!\\(?8(?:00|33|44|55|66|77|88)\\b)(?:\\(\\d{3}\\)\\s?|\\d{3}[-.\\s])\\d{3}[-.]\\d{4}(?!\\d)",
+    "[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+",
+    "(?<![\\w,.-])\\d{9}(?![\\w,.-])",
+    "(?<![\\w*])(?:[Xx*]{3,}|[Xx*]{2,}-)\\s?\\d{3,}(?:[ -]\\d+)*(?![\\w*])"
+  ],
+  "keep": []
+}

@@ -1,0 +1,9 @@
+# Copyright (c) 2026 TRIPLE J AI LLC
+# SPDX-License-Identifier: AGPL-3.0-only
+# Contains original software from the ytax project.
+# See LICENSING.md and legal/ADDITIONAL-TERMS.md at the root of this distribution.
+#
+# The sdist holds what the release's source tree holds (.gitattributes): the changelog and the
+# sources list in, the development-only synthetic audits out.
+include CHANGELOG.md SOURCES.md
+exclude tests/test_roundtrip.py
