@@ -148,6 +148,21 @@ def test_a_match_on_a_tilted_photo_is_painted_where_its_ink_is():
     assert painted[3] < max(y for _, y in boxes[2]) * s
 
 
+def test_two_lines_a_tall_box_joins_are_each_searched():
+    # a Form W-2's box 12 code printed upright beside the employee's address joins its two lines, and
+    # their words are mixed across the page: the street given to hide stayed readable (seen 2026-12-27)
+    def box(x, top, w, bottom):
+        return [(x, top), (x + w, top), (x + w, bottom), (x, bottom)]
+    boxes = [box(40, 207, 130, 217.6), box(40, 217.2, 90, 227.5), box(300, 209.6, 20, 216.8), box(425, 211.6, 8, 227.9)]
+    texts = ["26 Example Birch Street, Apt 2", "Anytown, ST 00000", "plan", "Code"]
+    words = group_lines(words_from_ocr(boxes, texts, 612, 792, 612, 792), ocr=True)
+    assert len({w.line_no for w in words}) == 1                       # the case this is about
+    for given, at in (("26 Example Birch Street, Apt 2", 0), ("Anytown, ST 00000", 1)):
+        [painted] = match_boxes(words, Rules([given], []))
+        (x0, top), _, (x1, bottom), _ = boxes[at]
+        assert painted[0] <= x0 and painted[1] <= top and painted[2] >= x1 - 1 and painted[3] >= bottom
+
+
 def test_a_label_rule_hides_a_photos_whole_block(tmp_path):
     # every line printed under the caption goes, however many names it holds (OCR runs here)
     pytest.importorskip("rapidocr")

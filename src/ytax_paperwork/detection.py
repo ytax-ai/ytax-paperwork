@@ -469,7 +469,7 @@ def _ocr_region(page, rect) -> list[Word]:
         x0, y0, x1, y1 = box_of(word)
         box = (x0 + rect.x0, y0 + rect.y0, x1 + rect.x0, y1 + rect.y0)
         moved.append(Word(word.x0 + rect.x0, word.top + rect.y0, word.x1 + rect.x0, word.bottom + rect.y0,
-                          word.text, word.size, word.line_no, box))
+                          word.text, word.size, word.line_no, box, word.piece))
     return moved
 
 
@@ -482,7 +482,7 @@ def _group(words: list[Word]) -> list[Word]:
     normal, tall = [], []
     for word in words:
         row = dict(x0=word.x0, top=word.top, x1=word.x1, bottom=word.bottom,
-                   text=word.text, size=word.size, ink=word.ink)
+                   text=word.text, size=word.size, ink=word.ink, piece=word.piece)
         if word.bottom - word.top > 3 * line_height:
             tall.append(row)
         else:

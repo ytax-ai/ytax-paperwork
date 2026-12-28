@@ -38,6 +38,9 @@ class Word:
     # an OCR word's box in the picture as it is, before a tilted scan is levelled (x0, top, x1,
     # bottom): where its ink is, so a redaction paints the picture there
     ink: tuple[float, float, float, float] | None = None
+    # which run of text of the OCR's own the word was read in: a page's lines are put together from
+    # these by height, and two printed close together can land on one line, their words mixed
+    piece: int | None = None
 
 
 @dataclass
@@ -92,7 +95,7 @@ def group_lines(raw: list[dict], ocr: bool = False) -> list[Word]:
             line_no += 1
         current, before = mid, w
         words.append(Word(float(w["x0"]), float(w["top"]), float(w["x1"]), float(w["bottom"]),
-                          str(w["text"]), float(w.get("size") or 0.0), line_no, w.get("ink")))
+                          str(w["text"]), float(w.get("size") or 0.0), line_no, w.get("ink"), w.get("piece")))
     return words
 
 
@@ -142,7 +145,7 @@ def words_from_ocr(boxes: Any, texts: Any, img_w: int, img_h: int,
     sx, sy = w_pt / img_w, h_pt / img_h
     turn = _deskew(boxes, img_w / 2, img_h / 2)
     raw: list[dict] = []
-    for corners, text in zip(boxes, texts):
+    for piece, (corners, text) in enumerate(zip(boxes, texts)):
         box = [turn(pt) for pt in corners]
         xs = [pt[0] for pt in box]
         ys = [pt[1] for pt in box]
@@ -156,7 +159,7 @@ def words_from_ocr(boxes: Any, texts: Any, img_w: int, img_h: int,
         for part in parts:
             width = (x1 - x0) * (len(part) + 0.5) / max(total, 1)
             end = min(cur + width, x1)
-            raw.append(dict(x0=cur, x1=end, top=top, bottom=bottom, text=part,
+            raw.append(dict(x0=cur, x1=end, top=top, bottom=bottom, text=part, piece=piece,
                             size=(bottom - top) * 0.8,
                             ink=_ink(corners, (cur - x0) / ((x1 - x0) or 1), (end - x0) / ((x1 - x0) or 1),
                                      sx, sy)))

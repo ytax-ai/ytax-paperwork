@@ -1426,7 +1426,7 @@ def _picture_words(page, box) -> list:
     def moved(b):
         return None if b is None else (b[0] + box.x0, b[1] + box.y0, b[2] + box.x0, b[3] + box.y0)
     return [Word(w.x0 + box.x0, w.top + box.y0, w.x1 + box.x0, w.bottom + box.y0, w.text, w.size,
-                 w.line_no, moved(w.ink)) for w in words]
+                 w.line_no, moved(w.ink), w.piece) for w in words]
 
 
 def _pictures(page) -> list:
@@ -1792,10 +1792,16 @@ def match_boxes(words: list, rules: Rules) -> list[tuple[float, float, float, fl
     searched twice, as written (a literal in any case and with any spacing, and every pattern)
     and folded (`fold`: each literal as `_loose` reads it, and every pattern again); every word a
     match touches is covered whole, where its ink is in the picture (`Word.ink`, before a tilted
-    scan was levelled)."""
-    lines: dict[int, list] = {}
+    scan was levelled).
+
+    Each run of text as OCR read it (`Word.piece`) is searched by itself as well: on a made-up Form
+    W-2 a tall box beside an address put its street and its town on one line, "26 Anytown, Example
+    NY Birch", and the street given to hide stayed readable (seen 2026-12-27)."""
+    lines: dict[tuple, list] = {}
     for w in words:
-        lines.setdefault(w.line_no, []).append(w)
+        lines.setdefault(("line", w.line_no), []).append(w)
+        if w.piece is not None:
+            lines.setdefault(("piece", w.piece), []).append(w)
     written = [re.compile(r"\s*".join(re.escape(p) for p in term.split()), re.IGNORECASE)
                for term in rules.literals if term.strip()] + rules.patterns
     folded = [x for x in (_loose(term) for term in rules.literals if term.strip()) if x] + rules.patterns

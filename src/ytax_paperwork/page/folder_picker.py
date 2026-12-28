@@ -126,7 +126,11 @@ public static class YtaxPicker {
 if ($env:YTAX_PICK_CHECK) { [Console]::Out.Write("ready"); exit 0 }   # compiled, nothing shown
 $owner = New-Object System.Windows.Forms.Form -Property @{TopMost = $true; ShowInTaskbar = $false; Opacity = 0}
 $owner.Show(); [YtaxPicker]::ToFront($owner.Handle)
-try { [Console]::Out.Write([YtaxPicker]::Pick($owner.Handle, $env:YTAX_PICK_START, $env:YTAX_PICK_TITLE, [bool]$env:YTAX_PICK_FILES)) }
+try {
+  # the bytes themselves, in UTF-8: the console's own code page lacks many letters a folder can have
+  $chosen = [System.Text.Encoding]::UTF8.GetBytes([YtaxPicker]::Pick($owner.Handle, $env:YTAX_PICK_START, $env:YTAX_PICK_TITLE, [bool]$env:YTAX_PICK_FILES))
+  $out = [Console]::OpenStandardOutput(); $out.Write($chosen, 0, $chosen.Length); $out.Flush()
+}
 finally { $owner.Close() }
 '''
 
@@ -144,8 +148,8 @@ def _command(start: str) -> list | None:
         # the start folder and the title across (WSLENV), the script travels as an argument
         runner = ("import os, subprocess, sys; "
                   f"r = subprocess.run([{POWERSHELL!r}, '-NoProfile', '-NonInteractive', '-STA', "
-                  "'-Command', sys.argv[1]], capture_output=True, text=True); "
-                  "sys.stdout.write(r.stdout); sys.stderr.write(r.stderr); sys.exit(r.returncode)")
+                  "'-Command', sys.argv[1]], capture_output=True); "
+                  "sys.stdout.buffer.write(r.stdout); sys.stderr.buffer.write(r.stderr); sys.exit(r.returncode)")
         return [str(python), "-c", runner, _SCRIPT]
     return None
 
@@ -168,7 +172,8 @@ def _run(start: str, title: str, files: bool) -> str | None:
     try:
         # PowerShell is a console program and `ytax-paperwork-gui.exe` has no console: without this, Windows
         # opens a console window for it before the picker appears
-        done = subprocess.run(command, env=env, capture_output=True, text=True, timeout=TIMEOUT,
+        done = subprocess.run(command, env=env, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=TIMEOUT,
                               **child_window())
     except (OSError, subprocess.TimeoutExpired) as why:
         raise PickerUnavailable(f"the folder picker could not be opened: {why}") from why

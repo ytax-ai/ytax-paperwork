@@ -244,6 +244,11 @@ def transcribe_command(argv: list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    for said in (sys.stdout, sys.stderr):
+        # a name with a letter this computer's code page lacks is printed with a mark in its place; it
+        # never ends the work (seen 2026-12-25, a folder named in Japanese)
+        if hasattr(said, "reconfigure"):
+            said.reconfigure(errors="replace")
     if not argv:
         return page([])                        # opened by a double-click, or with nothing to read
     if argv[:1] == ["page"]:

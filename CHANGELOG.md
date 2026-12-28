@@ -10,6 +10,25 @@
 Each release of ytax-paperwork, newest first. A modified version names here, or in a notice of its
 own, how it differs from the ytax version it is based on (legal/ADDITIONAL-TERMS.md, section 2).
 
+## 1.0.0rc3 — 2026-12-27
+
+- **Known limit:** a name or an address that is read wrongly on a scan or a photo is not found, so it is
+  not hidden, and nothing says so. Look over every page of a scan's redacted copy before it is given to
+  anyone.
+- **A text given to hide is found on a scan where two printed lines were read as one.** Where a tall
+  box stands beside two lines printed close together, as the code of box 12 beside the employee's address
+  on a Form W-2, 1.0.0rc2 can mix the words of the two lines: an address given to hide exactly as printed
+  then stays readable in the redacted copy, and the check of the finished copy does not see it. Each run
+  of text is now searched by itself as well. Copies of scans made with an earlier version are worth
+  looking over again.
+- **A folder with any letters in its name works on Windows.** The Windows package was meant to run in
+  Python's UTF-8 mode and did not: the option was written in words PyInstaller does not read. In
+  1.0.0rc2, with a folder or file name that has a letter this computer's code page lacks, a command
+  whose output goes to a file or another program ends at the first such name with an error, after that
+  file's Markdown is written; and a folder chosen in the Windows folder window can come back with its
+  accented letters changed. The package now runs in UTF-8 mode, the folder window's answer is passed in
+  UTF-8, and a name that cannot be printed never ends the work.
+
 ## 1.0.0rc2 — 2026-12-22
 
 The second release candidate, built again before it was published (the build of 2026-12-21 was never

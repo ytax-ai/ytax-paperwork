@@ -43,8 +43,8 @@ a = Analysis(
 a.binaries = [b for b in a.binaries if "opencv_videoio_ffmpeg" not in b[0]]
 pyz = PYZ(a.pure)
 
-# UTF-8 mode: a `read_text()` without an encoding would otherwise use the Windows code page.
-OPTIONS = [("X utf8_mode=1", None, "OPTION")]
+# UTF-8 mode, in the words PyInstaller's bootloader reads ("utf8_mode=1" is ignored): a `read_text()` without an encoding would otherwise use the Windows code page.
+OPTIONS = [("X utf8=1", None, "OPTION")]
 
 exe_console = EXE(pyz, a.scripts, OPTIONS, exclude_binaries=True, name="ytax-paperwork", console=True,
                   upx=False)

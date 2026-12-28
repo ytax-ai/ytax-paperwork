@@ -95,7 +95,8 @@ class BuildStop(RuntimeError):
 
 
 def say(text: str) -> None:
-    print(f"[build] {text}", flush=True)
+    held = sys.stdout.encoding or "utf-8"      # a path may have letters this output cannot hold
+    print(f"[build] {text}".encode(held, "replace").decode(held), flush=True)
 
 
 def run(cmd: list, **kw) -> str:
@@ -417,6 +418,11 @@ def check(bundle: Path, out: Path, python: Path, version: str) -> None:
         text = (folder / md["out"] / f["md"]).read_text(encoding="utf-8")
         if "51,200.00" not in text or "Casey" in text or "900-11-2222" in text:
             raise BuildStop(f"{f['md']}: the figure is missing or an identifier is left")
+    # a folder whose name has letters no one Windows code page holds, its path printed to a pipe
+    odd = folder / "transcribed Erkl\u00e4rung \u65e5\u672c"
+    printed_path = run([exe, folder / "originals" / "w2.pdf", "--out", odd])
+    if not (odd / "w2.md").is_file() or odd.name not in printed_path:
+        raise BuildStop(f"a folder name in UTF-8 was not kept: {ascii(printed_path)}")
     say(f"check: {said}; 2 copies by label rules and their Markdown, the photo read by OCR; the originals' too")
     printed = out / "check-printed"
     if printed.exists():

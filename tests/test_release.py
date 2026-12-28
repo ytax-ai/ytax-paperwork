@@ -625,4 +625,4 @@ def test_the_sdist_and_the_wheel_say_agpl_and_carry_the_license_documents(tmp_pa
             assert f"License-File: {f}" in text, f
     for f in ("LICENSE", "LICENSING.md", "legal/ADDITIONAL-TERMS.md", "legal/NOTICE.md"):
         assert any(n.endswith(f".dist-info/licenses/{f}") for n in wnames), f
-    assert "Version: 1.0.0rc2" in wmeta
+    assert "Version: 1.0.0rc3" in wmeta
