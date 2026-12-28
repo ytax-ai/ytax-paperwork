@@ -197,6 +197,8 @@ def check_tree(tree: Path) -> list[str]:
             if not rel.endswith(".css") and BARE_NUMBER.search(line) and not any(p.search(line) for p, _ in WORDING[3:4]):
                 out.append(f"{rel}:{n}: an issue's or a pull request's number")
             for what in identifiers(line):
+                if what == "an e-mail address" and rel.startswith("windows/licenses/"):
+                    continue                    # an author's, in a third-party license text copied unchanged
                 out.append(f"{rel}:{n}: {what}")
     return out
 

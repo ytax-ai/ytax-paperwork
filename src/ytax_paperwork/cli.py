@@ -34,8 +34,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
+import threading
 from pathlib import Path
 
 from . import __version__
@@ -49,6 +51,26 @@ def transcribe(path: Path, out_dir: Path, ocr: str = "auto", dpi: int = 200) -> 
     target = out_dir / (path.stem + ".md")
     target.write_text(document_markdown(pages, path.name), encoding="utf-8")
     return target
+
+
+_TEXT_BROWSERS = {"www-browser", "links", "elinks", "lynx", "w3m"}
+
+
+def _open_browser(url: str) -> None:
+    """The page in the person's browser. On Linux beside the server, not before it: Python waits for some
+    browsers to end (one that BROWSER names), and the page has to answer meanwhile. Nothing is opened with
+    no desktop, or when the browser is a text one, which would take over the terminal: the address is
+    printed."""
+    import webbrowser
+    if not sys.platform.startswith("linux"):
+        webbrowser.open(url)
+    elif any(os.environ.get(name) for name in ("BROWSER", "DISPLAY", "WAYLAND_DISPLAY")):
+        try:
+            chosen = webbrowser.get()
+        except webbrowser.Error:
+            return
+        if os.path.basename(getattr(chosen, "name", "")) not in _TEXT_BROWSERS:
+            threading.Thread(target=chosen.open, args=(url,), daemon=True).start()
 
 
 def page(argv: list[str]) -> int:
@@ -67,8 +89,7 @@ def page(argv: list[str]) -> int:
     else:
         print("Close this window (or press Ctrl+C) to stop it.", flush=True)
     if not args.no_browser:
-        import webbrowser
-        webbrowser.open(url)
+        _open_browser(url)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -99,7 +120,6 @@ def _progress(enabled: bool):
 def gui() -> int:
     """`ytax-paperwork-gui`: the page with no console window (Windows runs it with pythonw, which has
     no standard output); it ends once the page is closed."""
-    import os
     if sys.stdout is None:
         sys.stdout = open(os.devnull, "w")
     if sys.stderr is None:
@@ -113,7 +133,6 @@ def _leave(code: int) -> None:
     """End the process now, past Python's own teardown: with no window, nothing else shows it is
     still running (seen 2026-10-27 and -28: ytax-paperwork-gui left running after Close on Windows
     once its page had closed, its server already shut)."""
-    import os
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.flush()

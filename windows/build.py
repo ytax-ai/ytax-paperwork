@@ -65,6 +65,7 @@ import sys
 import tarfile
 import zipfile
 from pathlib import Path
+from typing import Callable, NamedTuple
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -82,7 +83,7 @@ SUPPLEMENTS = {"rapidocr": [HERE / "licenses" / "Apache-2.0.txt",
 # ytax-paperwork's own license documents, at the root of the folder and of the source
 LEGAL = ["LICENSE", "LICENSING.md", "legal"]
 # what builds the programs: the source offered beside the package
-SOURCE = ["src", "windows", "pyproject.toml", "README.md", "CHANGELOG.md", "SOURCES.md", "pii-rules-sample.json",
+SOURCE = ["src", "windows", "linux", "pyproject.toml", "README.md", "CHANGELOG.md", "SOURCES.md", "pii-rules-sample.json",
           *LEGAL]
 CONSTRAINTS = HERE / "constraints.txt"
 MANIFEST = HERE / "third-party-sources.json"
@@ -92,6 +93,29 @@ NAMES = re.compile(rb"ytax[-_ ]prep|dragon[t]ax", re.IGNORECASE)
 
 class BuildStop(RuntimeError):
     pass
+
+
+class Kind(NamedTuple):
+    """What differs between the packages: this script's own (`WINDOWS`), and the one linux/build.py
+    makes with the functions here."""
+    name: str                            # the package's file name after the version
+    exe: str                             # the command's file
+    launchers: str                       # what the bootloader is in, as THIRD-PARTY-NOTICES.txt says it
+    slash: str                           # a folder's mark in the texts a person reads
+    title: str                           # as SOURCES.md calls the package
+    folder: str                          # this repository's folder that builds it
+    manifest: Path
+    spec: Path
+    sources: Path                        # SOURCES.md, as rendered from the manifest
+    readme: str
+    python_license: Callable[[], Path]   # the interpreter's own license text
+    native: Callable[[Path], bool]       # is this file a native library
+    source_zip: str                      # the names in the release folder
+    sources_name: str
+    sums_name: str
+
+    def named_source(self, version: str) -> str:
+        return self.source_zip.format(version=version)
 
 
 def say(text: str) -> None:
@@ -129,10 +153,10 @@ def make_venv(out: Path, reuse: bool) -> Path:
     return python
 
 
-def build_programs(python: Path, out: Path) -> Path:
+def build_programs(python: Path, out: Path, spec: Path = HERE / "ytax-paperwork.spec") -> Path:
     dist, work = out / "dist", out / "work"
     run([python, "-m", "PyInstaller", "--noconfirm", "--clean", "--distpath", dist,
-         "--workpath", work, HERE / "ytax-paperwork.spec"], cwd=str(out))
+         "--workpath", work, spec], cwd=str(out))
     return dist / "ytax-paperwork"
 
 
@@ -171,7 +195,8 @@ print(json.dumps(out))
 '''
 
 
-def licenses(python: Path, bundle: Path) -> list:
+def licenses(python: Path, bundle: Path, kind: Kind | None = None) -> list:
+    kind = kind or WINDOWS
     found = json.loads(run([python, "-c", _RUNTIME, json.dumps(sorted(BUILD_ONLY)), LICENSE_NAME.pattern]))
     root = bundle / "licenses"
     lines = []
@@ -191,8 +216,7 @@ def licenses(python: Path, bundle: Path) -> list:
                      + (" (additional license and notice files: " + ", ".join(
                          "AGPL-3.0.txt" if f.name == "LICENSE" else f.name for f in added) + ")" if added
                         else "" if dist["files"] else " (no license file in the package)"))
-    base = Path(sys.base_prefix)
-    for name, src in (("Python", base / "LICENSE.txt"),):
+    for name, src in (("Python", kind.python_license()),):
         if src.is_file():
             (root / name).mkdir(parents=True, exist_ok=True)
             shutil.copy(src, root / name / src.name)
@@ -205,9 +229,9 @@ def licenses(python: Path, bundle: Path) -> list:
         (root / "PyInstaller-bootloader").mkdir(parents=True, exist_ok=True)
         for f in pyi:
             shutil.copy(f, root / "PyInstaller-bootloader" / Path(f).name)
-        lines.append("PyInstaller bootloader (the two .exe files): GPL-2.0-or-later with the bootloader exception")
+        lines.append(f"PyInstaller bootloader ({kind.launchers}): GPL-2.0-or-later with the bootloader exception")
     (bundle / "THIRD-PARTY-NOTICES.txt").write_text(
-        "ytax-paperwork includes these packages, each under its own license (texts in licenses\\):\n\n"
+        f"ytax-paperwork includes these packages, each under its own license (texts in licenses{kind.slash}):\n\n"
         + "\n".join(lines) + "\n", encoding="utf-8")
     return lines
 
@@ -243,12 +267,55 @@ named with its sha256 in SOURCES.md in this folder{but}; NATIVE-LIBRARIES.txt na
 {pending}"""
 
 
-def readme(version: str, manifest: dict, allow_pending: set) -> str:
+def add_texts(manifest: dict, bundle: Path, kind: Kind) -> None:
+    """The license texts the packages do not bring themselves, from windows/licenses, for what the
+    manifest names as built into a component (`texts`), and a line for each such component in
+    THIRD-PARTY-NOTICES.txt."""
+    lines = []
+    for c in manifest["components"]:
+        for t in c.get("texts", []):
+            if t.get("from"):
+                into = bundle / "licenses" / t["at"]
+                into.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(HERE / "licenses" / t["from"], into)
+        if c.get("texts"):
+            lines.append(f"Inside {c['name']}: " + "; ".join(
+                f"{t['part']} (licenses{kind.slash}{t['at'].replace('/', kind.slash)})" for t in c["texts"]))
+    with open(bundle / "THIRD-PARTY-NOTICES.txt", "a", encoding="utf-8") as f:
+        f.write("\n" + "\n".join(lines) + "\n")
+
+
+def check_texts(manifest: dict, bundle: Path) -> None:
+    """Every part the manifest names as built into a component has its license text in the package: a
+    file at the place named, with the words that show it is that part's. Stops otherwise."""
+    lacking = []
+    for c in manifest["components"]:
+        for t in c.get("texts", []):
+            at = bundle / "licenses" / t["at"]
+            held = " ".join(at.read_text(encoding="utf-8", errors="replace").split()) if at.is_file() else ""
+            if t["says"] not in held:
+                lacking.append(f"{t['part']} in {c['name']} (licenses/{t['at']})")
+    if lacking:
+        raise BuildStop(f"no license text in the package for: {'; '.join(lacking)}")
+
+
+def check_opencv_parts(manifest: dict, said: str) -> None:
+    """Every library OpenCV says it was built with (`cv2.getBuildInformation()`) is one the manifest
+    names a license text for (`cv2`). Stops otherwise."""
+    [line] = re.findall(r"3rdparty dependencies:(.*)", said)
+    named = {n for c in manifest["components"] for t in c.get("texts", []) for n in t.get("cv2", [])}
+    unknown = sorted(set(line.split()) - named)
+    if unknown:
+        raise BuildStop(f"OpenCV has parts no license text is named for: {unknown}")
+
+
+def readme(version: str, manifest: dict, allow_pending: set, text: str | None = None) -> str:
     """README.txt: a source released still pending (`--allow-pending`) named as not beside it."""
+    text = text or README
     pending = [c for c in manifest["components"] if c.get("pending") and c["name"].lower() in allow_pending]
     if not pending:
-        return README.format(version=version, but="", pending="")
-    return README.format(version=version, but=", but for what is named below", pending=(
+        return text.format(version=version, but="", pending="")
+    return text.format(version=version, but=", but for what is named below", pending=(
         "\nNot beside this package yet, as this release was built to be offered without it:\n"
         + "".join(f"  {c['name']} ({c['license']}), {c['in']}: {c['pending']}; from {c['upstream']}\n"
                   for c in pending)))
@@ -332,24 +399,27 @@ def source_zip(target: Path, version: str, commit: str, tree: Path | None = None
 
 
 def fold(programs: Path, out: Path, version: str, python: Path, commit: str | None,
-         allow_pending: set = frozenset()) -> Path:
-    bundle = out / f"ytax-paperwork-{version}-windows-x64"
+         allow_pending: set = frozenset(), kind: Kind | None = None) -> Path:
+    kind = kind or WINDOWS
+    bundle = out / f"ytax-paperwork-{version}-{kind.name}"
     say(f"folder {bundle}")
     if bundle.exists():
         shutil.rmtree(bundle)
-    shutil.copytree(programs, bundle)
-    (bundle / "README.txt").write_text(readme(version, load_manifest(), allow_pending), encoding="utf-8")
+    shutil.copytree(programs, bundle, symlinks=True)
+    (bundle / "README.txt").write_text(readme(version, load_manifest(kind.manifest), allow_pending, kind.readme),
+                                       encoding="utf-8")
     shutil.copy(HERE.parent / "pii-rules-sample.json", bundle / "pii-rules-sample.json")
     (bundle / "VERSION.json").write_text(json.dumps({"version": version, "commit": commit}, indent=2) + "\n",
                                          encoding="utf-8")
     for name in LEGAL:
         (shutil.copytree if (REPO / name).is_dir() else shutil.copy)(REPO / name, bundle / name)
-    licenses(python, bundle)
-    for name in ("SOURCES.md", "CHANGELOG.md"):
-        shutil.copy(REPO / name, bundle / name)
-    manifest = load_manifest()
+    licenses(python, bundle, kind)
+    add_texts(load_manifest(kind.manifest), bundle, kind)
+    shutil.copy(kind.sources, bundle / "SOURCES.md")
+    shutil.copy(REPO / "CHANGELOG.md", bundle / "CHANGELOG.md")
+    manifest = load_manifest(kind.manifest)
     check_versions(manifest, json.loads(run([python, "-c", _PROBE])))
-    (bundle / "NATIVE-LIBRARIES.txt").write_text(native_inventory(manifest, bundle / "_internal"), encoding="utf-8")
+    (bundle / "NATIVE-LIBRARIES.txt").write_text(native_inventory(manifest, bundle / "_internal", kind), encoding="utf-8")
     said = run([python, "-c", "import platform, sys; print(sys.version.split()[0], platform.platform())"]).split(" ", 1)
     (bundle / "BUILD-ENVIRONMENT.txt").write_text(
         f"Python {said[0]} on {said[1].strip()}; PyInstaller and these packages:\n\n"
@@ -391,11 +461,15 @@ def says_version(said: str, version: str) -> bool:
     return said.strip() == f"ytax-paperwork {version}"
 
 
-def check(bundle: Path, out: Path, python: Path, version: str) -> None:
-    exe = bundle / "ytax-paperwork.exe"
+def check(bundle: Path, out: Path, python: Path, version: str, kind: Kind | None = None) -> None:
+    kind = kind or WINDOWS
+    exe = bundle / kind.exe
+    manifest = load_manifest(kind.manifest)
+    check_texts(manifest, bundle)
+    check_opencv_parts(manifest, run([python, "-c", "import cv2; print(cv2.getBuildInformation())"]))
     said = run([exe, "--version"]).strip()
     if not says_version(said, version):
-        raise BuildStop(f"ytax-paperwork.exe --version said {said!r}, not ytax-paperwork {version}")
+        raise BuildStop(f"{exe.name} --version said {said!r}, not ytax-paperwork {version}")
     folder = out / "check"
     if folder.exists():
         shutil.rmtree(folder)
@@ -442,7 +516,7 @@ def check(bundle: Path, out: Path, python: Path, version: str) -> None:
     if left or "321.09" not in text:
         raise BuildStop(f"the printed names' copy still holds {left} or lost its figure")
     say("check: a soft hyphen, a split over two text blocks and a ligature: every piece of the names gone")
-    source = out / f"ytax-paperwork-{version}-source.zip"
+    source = out / kind.named_source(version)
     needed = [bundle / n for n in (*LEGAL, "THIRD-PARTY-NOTICES.txt", "BUILD-ENVIRONMENT.txt", "SOURCES.md",
                                    "NATIVE-LIBRARIES.txt", "CHANGELOG.md")]
     missing = [str(p.relative_to(bundle)) for p in needed if not p.exists()]
@@ -493,10 +567,11 @@ def load_manifest(path: Path = MANIFEST) -> dict:
 
 # Run in the build venv: the versions of what third-party-sources.json names, as shipped.
 _PROBE = r'''
-import json, pymupdf, shapely, cv2, onnxruntime, pypdfium2.version as pv
+import json, platform, pymupdf, shapely, cv2, onnxruntime, pypdfium2.version as pv
 from importlib import metadata
 found = {"mupdf": pymupdf.VersionFitz, "pymupdf": pymupdf.VersionBind, "geos": shapely.geos_version_string,
-         "pdfium": str(pv.PDFIUM_INFO.build), "opencv": cv2.__version__, "onnxruntime": onnxruntime.__version__}
+         "pdfium": str(pv.PDFIUM_INFO.build), "opencv": cv2.__version__, "onnxruntime": onnxruntime.__version__,
+         "python": platform.python_version()}
 for name in ("certifi", "tqdm", "shapely", "numpy", "pillow"):
     found["dist:" + name] = metadata.version(name)
 print(json.dumps(found))
@@ -526,11 +601,13 @@ def matches(rel: str, pattern: str) -> bool:
     return len(parts) == len(wants) and all(fnmatch.fnmatchcase(p, w) for p, w in zip(parts, wants))
 
 
-def native_inventory(manifest: dict, internal: Path) -> str:
-    """NATIVE-LIBRARIES.txt: every .dll and .pyd under `internal`, its component and its sha256.
-    Stops on a file no component names, or one the manifest says is never shipped (FFmpeg)."""
+def native_inventory(manifest: dict, internal: Path, kind: Kind | None = None) -> str:
+    """NATIVE-LIBRARIES.txt: every native file under `internal` (.dll and .pyd on Windows), its component
+    and its sha256; a link to one is the file it leads to. Stops on a file no component names, or one the
+    manifest says is never shipped (FFmpeg)."""
+    kind = kind or WINDOWS
     rows, unknown, never = [], [], []
-    for f in sorted(p for p in internal.rglob("*") if p.suffix.lower() in (".dll", ".pyd")):
+    for f in sorted(p for p in internal.rglob("*") if not p.is_symlink() and kind.native(p)):
         rel = f.relative_to(internal).as_posix()
         if any(fnmatch.fnmatch(rel.lower(), pattern) for pattern in manifest.get("never", [])):
             never.append(rel)
@@ -542,24 +619,25 @@ def native_inventory(manifest: dict, internal: Path) -> str:
         rows.append(f"{_sha256(f)}  {rel}  ({owner})")
     if never or unknown:
         raise BuildStop(f"native files never to ship: {never}; native files no component in "
-                        f"third-party-sources.json names: {unknown}")
-    return ("Every native library in _internal\\, its component (SOURCES.md says where its source is) "
+                        f"{kind.manifest.name} names: {unknown}")
+    return (f"Every native library in _internal{kind.slash}, its component (SOURCES.md says where its source is) "
             "and its sha256:\n\n" + "\n".join(rows) + "\n")
 
 
-def render_sources(manifest: dict) -> str:
+def render_sources(manifest: dict, kind: Kind | None = None) -> str:
     """SOURCES.md, from third-party-sources.json."""
+    kind = kind or WINDOWS
     shipped = [c for c in manifest["components"] if c.get("archive") or c.get("from_venv") or c.get("pending")]
     named = [c for c in manifest["components"] if c not in shipped]
     lines = ["<!--", "  Copyright (c) 2026 TRIPLE J AI LLC", "  SPDX-License-Identifier: AGPL-3.0-only",
              "  Contains original software from the ytax project.",
              "  See LICENSING.md and legal/ADDITIONAL-TERMS.md at the root of this distribution.", "-->", "",
-             "# Where the source of each part of the Windows package is", "",
-             "Written by `python windows/build.py --sources-md` from `windows/third-party-sources.json`; "
-             "`windows/build.py` checks that the package ships these versions and that every native file "
+             f"# Where the source of each part of the {kind.title} is", "",
+             f"Written by `python {kind.folder}/build.py --sources-md` from `{kind.folder}/{kind.manifest.name}`; "
+             f"`{kind.folder}/build.py` checks that the package ships these versions and that every native file "
              "in it belongs to one of these parts (`NATIVE-LIBRARIES.txt` in the package names each, "
              "with its sha256).", "",
-             "ytax-paperwork's own source is `ytax-paperwork-<version>-source.zip`, beside the package, its commit "
+             f"ytax-paperwork's own source is `{kind.named_source('<version>')}`, beside the package, its commit "
              "in its `VERSION.json`; and <https://github.com/ytax-ai/ytax-paperwork>.", "",
              "## Offered beside the package", "",
              "Copyleft parts: their source is offered from the same place as the package, at no charge, "
@@ -576,7 +654,7 @@ def render_sources(manifest: dict) -> str:
             digest = f"`{c['sha256']}`" if c.get("sha256") else "pinned when fetched"
         else:
             where = f"`{c['from_venv']}-{c['version']}-source.zip`, its files as installed in the build ({c['upstream']})"
-            digest = "in SHA256SUMS.txt beside it"
+            digest = f"in {kind.sums_name} beside it"
         lines.append(f"| {c['name']} | {c['version']} | {c['license']} | {c['in']} | {where} | {digest} |")
     lines += ["", "## Named here", "",
               "Permissive parts: their exact source upstream.", "",
@@ -603,18 +681,19 @@ print(json.dumps([[str(f).replace("\\", "/"), str(dist.locate_file(f))] for f in
 
 def release(out: Path, version: str, commit: str, python: Path | None, sources: Path | None,
             manifest: dict, files_of=None, package: Path | None = None,
-            allow_pending: set = frozenset()) -> tuple[Path, list[str]]:
+            allow_pending: set = frozenset(), kind: Kind | None = None) -> tuple[Path, list[str]]:
     """<out>\\release\\, made anew: the source zip, each copyleft component's source (an archive
     from `sources`, checked by its sha256, or a zip of its installed files), SOURCES.md,
     SHA256SUMS.txt; and `package`, the package zip, only once nothing is lacking. A component
     whose source is `pending` lacks it, unless `allow_pending` names it (lower case): then it is
     recorded in ALLOWED-PENDING.txt. Returns the folder and what it lacks."""
+    kind = kind or WINDOWS
     folder = out / "release"
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
-    source_zip(folder / f"ytax-paperwork-{version}-source.zip", version, commit)
-    shutil.copy(REPO / "SOURCES.md", folder / "SOURCES.md")
+    source_zip(folder / kind.named_source(version), version, commit)
+    shutil.copy(kind.sources, folder / kind.sources_name)
     lacking = []
     if files_of is None:
         def files_of(name):
@@ -628,10 +707,14 @@ def release(out: Path, version: str, commit: str, python: Path | None, sources: 
                 lacking.append(f"{c['name']} ({c['license']}): {c['pending']}; from {c['upstream']}")
         elif c.get("from_venv"):
             target = folder / f"{c['from_venv']}-{c['version']}-source.zip"
-            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
-                for rel, f in files_of(c["from_venv"]):
+            # the same bytes from every build: the packages for Windows and for Linux are offered on one
+            # page, where one file name has one checksum. So no file date, system or compression in it.
+            with zipfile.ZipFile(target, "w", zipfile.ZIP_STORED) as z:
+                for rel, f in sorted(files_of(c["from_venv"])):
                     if not outside(rel):            # inside site-packages only
-                        z.write(f, f"{target.stem}/{rel}")
+                        entry = zipfile.ZipInfo(f"{target.stem}/{rel}", (1980, 1, 1, 0, 0, 0))
+                        entry.create_system, entry.external_attr = 3, 0o100644 << 16
+                        z.writestr(entry, Path(f).read_bytes())
         elif c.get("archive"):
             found = sources / c["archive"] if sources else None
             if found is None or not found.is_file():
@@ -656,9 +739,39 @@ def release(out: Path, version: str, commit: str, python: Path | None, sources: 
     for f in sorted(folder.glob("*.zip")):                 # the package too, when it is here
         safe_zip(f)
     sums = [f"{_sha256(f)}  {f.name}" for f in sorted(folder.iterdir())
-            if f.is_file() and f.name not in ("SHA256SUMS.txt", "MISSING-SOURCES.txt")]
-    (folder / "SHA256SUMS.txt").write_text("\n".join(sums) + "\n", encoding="utf-8")
+            if f.is_file() and f.name not in (kind.sums_name, "MISSING-SOURCES.txt")]
+    (folder / kind.sums_name).write_text("\n".join(sums) + "\n", encoding="utf-8")
     return folder, lacking
+
+
+WINDOWS = Kind(
+    name="windows-x64", exe="ytax-paperwork.exe", launchers="the two .exe files", slash="\\",
+    title="Windows package", folder="windows", manifest=MANIFEST, spec=HERE / "ytax-paperwork.spec",
+    sources=REPO / "SOURCES.md", readme=README, python_license=lambda: Path(sys.base_prefix) / "LICENSE.txt",
+    native=lambda p: p.suffix.lower() in (".dll", ".pyd"),
+    source_zip="ytax-paperwork-{version}-source.zip", sources_name="SOURCES.md", sums_name="SHA256SUMS.txt")
+
+
+def make(programs: Path, out: Path, version: str, commit: str, python: Path, sources: Path | None,
+         allow: set, kind: Kind, pack: Callable[[Path, Path], Path], more: Callable[[Path], None] = lambda b: None) -> int:
+    """The folder from `programs` (with what `more` adds to it), checked, packed by `pack`, and the
+    release folder: main's exit code."""
+    bundle = fold(programs, out, version, python, commit, allow, kind)
+    more(bundle)
+    source = source_zip(out / kind.named_source(version), version, commit)
+    check(bundle, out, python, version, kind)
+    source.unlink()
+    target = pack(bundle, out)
+    folder, lacking = release(out, version, commit, python, sources, load_manifest(kind.manifest), package=target,
+                              allow_pending=allow, kind=kind)
+    size = sum(f.stat().st_size for f in bundle.rglob("*") if f.is_file() and not f.is_symlink()) >> 20
+    total = sum(f.stat().st_size for f in folder.iterdir() if f.is_file()) >> 20
+    say(f"done: {bundle} ({size} MB); {target} ({target.stat().st_size >> 20} MB); release {folder} ({total} MB)")
+    if lacking:
+        print(f"[build] INCOMPLETE: the package is built and checked ({target}); the release lacks these, "
+              "so the package is not put in it:\n  " + "\n  ".join(lacking), file=sys.stderr)
+        return INCOMPLETE
+    return 0
 
 
 def main(argv=None) -> int:
@@ -706,21 +819,7 @@ def main(argv=None) -> int:
     try:
         python = make_venv(out, args.reuse_venv)
         programs = build_programs(python, out)
-        bundle = fold(programs, out, version, python, commit, allow)
-        source_zip(out / f"ytax-paperwork-{version}-source.zip", version, commit)
-        check(bundle, out, python, version)
-        (out / f"ytax-paperwork-{version}-source.zip").unlink()
-        target = zip_bundle(bundle, out)
-        folder, lacking = release(out, version, commit, python, args.sources, load_manifest(), package=target,
-                                  allow_pending=allow)
-        size = sum(f.stat().st_size for f in bundle.rglob("*") if f.is_file()) >> 20
-        total = sum(f.stat().st_size for f in folder.iterdir() if f.is_file()) >> 20
-        say(f"done: {bundle} ({size} MB); {target} ({target.stat().st_size >> 20} MB); release {folder} ({total} MB)")
-        if lacking:
-            print(f"[build] INCOMPLETE: the package is built and checked ({target}); the release lacks these, "
-                  "so the package is not put in it:\n  " + "\n  ".join(lacking), file=sys.stderr)
-            return INCOMPLETE
-        return 0
+        return make(programs, out, version, commit, python, args.sources, allow, WINDOWS, zip_bundle)
     except BuildStop as stop:
         print(f"[build] STOPPED: {stop}", file=sys.stderr)
         return 2

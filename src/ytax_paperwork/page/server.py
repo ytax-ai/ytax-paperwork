@@ -21,7 +21,7 @@ import secrets
 import threading
 import time
 from copy import deepcopy
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -32,6 +32,7 @@ from ..words import OcrDamaged
 from . import folder_picker
 from . import steps as _steps
 from .folders import FolderError, resolve_folder, windows_form, wsl_unc
+from .own_person import OwnPersonServer
 
 PAGE = Path(__file__).parent
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
@@ -576,7 +577,7 @@ def make_server(folder: Path | None = None, port: int = 0):
     token = secrets.token_urlsafe(24)
     state = State(Path(folder) if folder else None)
     handler = _handler(state, token)
-    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server = OwnPersonServer(("127.0.0.1", port), handler)
     handler.expected_host = f"127.0.0.1:{server.server_address[1]}"
     server.state = state
     return server, f"http://{handler.expected_host}/?t={token}", token

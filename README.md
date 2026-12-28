@@ -30,7 +30,12 @@ when **Close ytax-paperwork** is clicked on the page, or once no page has been o
 nothing running. `ytax-paperwork` and `ytax-paperwork page` keep their console window, and end when it is
 closed.
 
-1. **The working folder.** Typed, or chosen with Browse… on Windows. ytax-paperwork adds its
+On Linux, unpack the package (`tar -xzf ytax-paperwork-<version>-linux-x64.tar.gz`) and, in its folder,
+run `./ytax-paperwork-gui` for the page or `./ytax-paperwork --help` for the command line. It needs a
+64-bit Intel or AMD computer and the GNU C library 2.31 or later (Debian 11, Ubuntu 20.04, Fedora 32 and
+later), and installs nothing.
+
+1. **The working folder.** Typed (its full path), or chosen with Browse… on Windows. ytax-paperwork adds its
    `originals` and `redacted` folders.
 2. **Your originals** go in `originals/` and are never changed.
 3. **Your rules** opens first under **What to hide**. Rules are kept in `pii-rules.json` and apply
@@ -200,7 +205,8 @@ ytax-paperwork's own code is licensed under the GNU Affero General Public Licens
 own AGPL terms, and every other dependency under its own license
 ([legal/COMPONENT-SCOPE.md](legal/COMPONENT-SCOPE.md)).
 
-Source: <https://github.com/ytax-ai/ytax-paperwork>. The Windows package's own source, and the source
+Source: <https://github.com/ytax-ai/ytax-paperwork>. Each package's own source, and the source
 of MuPDF, PyMuPDF, GEOS and the other copyleft parts inside it, are offered beside the package;
-[SOURCES.md](SOURCES.md) names each part and where its source is. What changed in each release:
+[SOURCES.md](SOURCES.md) names each part and where its source is, and
+[linux/SOURCES.md](linux/SOURCES.md) does the same for the Linux package. What changed in each release:
 [CHANGELOG.md](CHANGELOG.md).

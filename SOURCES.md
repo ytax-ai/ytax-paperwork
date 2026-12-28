@@ -35,10 +35,10 @@ Permissive parts: their exact source upstream.
 | ONNX Runtime | 1.30.0 | MIT (Eigen, compiled into it, MPL-2.0: see Eigen) | onnxruntime 1.30.0 (onnxruntime/capi/*.dll, *.pyd), built from commit f2c39fe | https://github.com/microsoft/onnxruntime/tree/v1.30.0 |
 | Shapely | 2.2.0 | BSD-3-Clause | shapely/*.pyd | https://pypi.org/project/shapely/2.2.0/ |
 | NumPy and OpenBLAS | 2.5.5 | BSD-3-Clause; OpenBLAS BSD-3-Clause; its GCC runtime GPL-3.0-or-later WITH GCC-exception-3.1 | numpy/*.pyd and numpy.libs/ (scipy-openblas 0.3.34.237.2) | https://pypi.org/project/numpy/2.5.5/ and https://github.com/OpenMathLib/OpenBLAS |
-| Pillow | 12.3.0 | MIT-CMU; its bundled image libraries under their own licenses (licenses/pillow-12.3.0/): FreeType under its FreeType License (of FTL or GPL-2.0, the permissive choice), liblzma 0BSD, the rest permissive | PIL/*.pyd | https://pypi.org/project/pillow/12.3.0/ |
+| Pillow | 12.3.0 | MIT-CMU; its bundled image libraries under their own licenses (licenses/pillow-12.3.0/): liblzma 0BSD, the rest permissive | PIL/*.pyd | https://pypi.org/project/pillow/12.3.0/ |
 | Other Python packages with compiled parts | as built | pyclipper MIT (Clipper BSL-1.0); PyYAML MIT; charset-normalizer MIT; cryptography Apache-2.0 OR BSD-3-Clause; cffi MIT | pyclipper/, yaml/, charset_normalizer/, cryptography/, _cffi_backend | each package's page on PyPI, at the version in BUILD-ENVIRONMENT.txt |
-| Python and its extension modules | as built | PSF-2.0; OpenSSL Apache-2.0; libffi MIT | python3*.dll, the standard library's .pyd files, libcrypto-3.dll, libssl-3.dll, libffi-8.dll | https://www.python.org/downloads/source/ |
+| Python and its extension modules | 3.13.16 | PSF-2.0; OpenSSL Apache-2.0; libffi MIT | python3*.dll, the standard library's .pyd files, libcrypto-3.dll, libssl-3.dll, libffi-8.dll | https://www.python.org/downloads/source/ |
 | PyInstaller bootloader | 6.16.0 | GPL-2.0-or-later WITH Bootloader-exception | ytax-paperwork.exe and ytax-paperwork-gui.exe (the exception lets them be shipped with any program) | https://github.com/pyinstaller/pyinstaller/tree/v6.16.0/bootloader |
 | Microsoft Visual C++ runtime | as built | Microsoft Visual C++ Redistributable terms | msvcp140*.dll, vcruntime140*.dll, api-ms-win-*.dll, ucrtbase.dll | not open source; redistributable with the programs that use it |
 
-Never shipped: `*ffmpeg*`.
+Never shipped: `*ffmpeg*`, `*_imagingft*`.

@@ -10,6 +10,30 @@
 Each release of ytax-paperwork, newest first. A modified version names here, or in a notice of its
 own, how it differs from the ytax version it is based on (legal/ADDITIONAL-TERMS.md, section 2).
 
+## 1.0.0rc6 — 2026-12-28
+
+Nothing in how documents are read or what is hidden in them has changed since 1.0.0rc3. The known limit
+named there stands.
+
+- **A package for Linux**, on 64-bit Intel and AMD computers with the GNU C library 2.31 or later (Debian
+  11, Ubuntu 20.04, Fedora 32 and later): one folder in a `.tar.gz`, with nothing to install. It does
+  what the Windows package does, but for the folder window: there, type the working folder on the page.
+  OpenCV in it is built without FFmpeg and Qt, which ytax-paperwork never uses.
+- **The license texts the packages lacked.** Some software is built into Python (Expat, mpdecimal and
+  others) and into OpenCV (HarfBuzz, the Rubik font and others) whose license text 1.0.0rc3 did not
+  hold. The texts are in `licenses` now, `THIRD-PARTY-NOTICES.txt` names each, and a package is not
+  built when one is missing.
+- **Pillow's part that draws text is left out of both packages.** It has code under the LGPL 2.1 compiled
+  into it (the FriBiDi shim), and ytax-paperwork never draws text.
+
+- **On Linux the page answers only the person who started it.** Everyone who uses a computer can see the
+  command line a browser was started with there, and the page's address is in it.
+  Linux run inside Windows (WSL) cannot tell this: there, whoever has the address can open the page.
+- On Linux the page no longer waits for the browser to end when `BROWSER` names one Python does not know,
+  and with no desktop no text browser is opened in the terminal: the address is printed.
+
+1.0.0rc4 and 1.0.0rc5 were built and never published.
+
 ## 1.0.0rc3 — 2026-12-27
 
 - **Known limit:** a name or an address that is read wrongly on a scan or a photo is not found, so it is

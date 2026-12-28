@@ -3,13 +3,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Contains original software from the ytax project.
 # See LICENSING.md and legal/ADDITIONAL-TERMS.md at the root of this distribution.
-# PyInstaller spec for ytax-paperwork's one-folder Windows package. Run by windows/build.py, in its
-# build venv, where ytax-paperwork itself is installed (not editable), so its page files are package data.
+# PyInstaller spec for ytax-paperwork's one-folder package: the Windows one, run by windows/build.py,
+# and the Linux one, run by linux/build.py (what differs there is under LINUX). Run in the build
+# venv, where ytax-paperwork itself is installed (not editable), so its page files are package data.
 #
 # Two programs from one analysis over one shared `_internal\`: `ytax-paperwork.exe` (a console: the
 # command line, and the page when given no arguments) and `ytax-paperwork-gui.exe` (no console window:
 # the page, ending once it is closed).
 import os
+import sys
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
@@ -25,6 +27,14 @@ _rapidocr_data = collect_data_files("rapidocr")
 # on "No module named 'numpy._core._exceptions'".
 _numpy = collect_submodules("numpy")
 
+LINUX = sys.platform.startswith("linux")
+# Left out of the Linux package, each for a library it would bring from the build's system that the
+# program does not use: OpenSSL 1.1.1 (_ssl, _hashlib: Python's own hashing serves, and the program
+# opens no outside connection), readline and gdbm (GPL), curses, Tk, SQLite.
+# And the parts of Pillow that convert colour profiles and speak to Tk, which ytax-paperwork never uses.
+_not_on_linux = ["_ssl", "_hashlib", "readline", "_curses", "_curses_panel", "curses", "_tkinter", "_dbm",
+                 "_gdbm", "_sqlite3", "sqlite3", "PIL._imagingcms", "PIL._imagingtk"] if LINUX else []
+
 a = Analysis(
     [os.path.join(SPECPATH, "ytax_paperwork_main.py")],
     pathex=[],
@@ -34,13 +44,19 @@ a = Analysis(
                    "pdfplumber", "pypdfium2", "pymupdf", "rapidocr", "onnxruntime",
                    *_rapidocr, *_numpy],
     hookspath=[],
-    runtime_hooks=[],
-    excludes=["pytest", "tkinter", "torch", "paddle", "openvino", "tensorrt"],
+    runtime_hooks=[os.path.join(SPECPATH, os.pardir, "linux", "library_path.py")] if LINUX else [],
+    excludes=["pytest", "tkinter", "torch", "paddle", "openvino", "tensorrt",
+              "ctypes.macholib",         # for a Mac only
+              "PIL._imagingft",          # draws text, which ytax-paperwork never does; has LGPL code in it
+              *_not_on_linux],
     noarchive=False,
 )
 # OpenCV's FFmpeg video DLL arrives with cv2 and is loaded only when a video is opened, which
 # ytax-paperwork never does: left out (29 MiB).
 a.binaries = [b for b in a.binaries if "opencv_videoio_ffmpeg" not in b[0]]
+if LINUX:
+    # GCC's own runtime is every Linux system's: used from there, never shipped (linux/build.py, SYSTEM)
+    a.binaries = [b for b in a.binaries if not os.path.basename(b[0]).startswith(("libstdc++.so", "libgcc_s.so"))]
 pyz = PYZ(a.pure)
 
 # UTF-8 mode, in the words PyInstaller's bootloader reads ("utf8_mode=1" is ignored): a `read_text()` without an encoding would otherwise use the Windows code page.

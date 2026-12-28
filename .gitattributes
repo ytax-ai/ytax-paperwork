@@ -8,6 +8,7 @@ scripts/review_corpus_keep.json export-ignore
 scripts/review_corpus_identifiers.json export-ignore
 scripts/page_walkthrough.py export-ignore
 scripts/windows_uat.py export-ignore
+scripts/linux_uat.py export-ignore
 tests/test_roundtrip.py export-ignore
 # the commit a `git archive` is of, written into it (windows/build.py names it in VERSION.json)
 COMMIT export-subst

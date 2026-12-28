@@ -6,6 +6,10 @@
 the same place under the output folder. Synthetic documents only."""
 from __future__ import annotations
 
+import sys
+import threading
+import time
+
 from ytax_paperwork import cli
 
 from test_redact import make_pdf
@@ -137,10 +141,42 @@ def test_the_page_command_serves_until_stopped(monkeypatch, capsys):
             closed.append(True)
     monkeypatch.setattr(page_server, "make_server", lambda folder, port: (Server(), "http://127.0.0.1:1/?t=x", "x"))
     monkeypatch.setattr("webbrowser.open", opened.append)
+    monkeypatch.setattr(sys, "platform", "win32")
     assert cli.main(["page"]) == 0
     assert opened == ["http://127.0.0.1:1/?t=x"] and closed == [True]
     assert "Ctrl+C" in capsys.readouterr().out
     assert cli.main(["page", "--no-browser"]) == 0 and len(opened) == 1
+
+
+def test_on_linux_the_page_does_not_wait_for_the_browser(monkeypatch):
+    """Python waits for a browser that BROWSER names and it does not know: the page serves meanwhile.
+    With no desktop none is opened."""
+    ends, opened = threading.Event(), []
+    monkeypatch.setattr(sys, "platform", "linux")
+
+    class Browser:
+        def __init__(self, name):
+            self.name = name
+
+        def open(self, url):
+            opened.append(url)
+            ends.wait(20)
+    for name in ("BROWSER", "DISPLAY", "WAYLAND_DISPLAY"):
+        monkeypatch.delenv(name, raising=False)
+    cli._open_browser("http://127.0.0.1:1/")
+    assert opened == []
+    monkeypatch.setenv("BROWSER", "lynx")
+    monkeypatch.setattr("webbrowser.get", lambda: Browser("/usr/bin/lynx"))
+    cli._open_browser("http://127.0.0.1:1/")
+    assert opened == []                 # a text browser would take over the terminal
+    monkeypatch.setattr("webbrowser.get", lambda: Browser("brave"))
+    began = time.monotonic()
+    cli._open_browser("http://127.0.0.1:1/")
+    assert time.monotonic() - began < 5
+    ends.set()
+    while not opened and time.monotonic() - began < 5:
+        time.sleep(0.01)
+    assert opened == ["http://127.0.0.1:1/"]
 
 
 def test_python_dash_m_runs_the_command_line(monkeypatch, capsys):

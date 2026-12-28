@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
@@ -139,6 +140,12 @@ def test_nine_hundreds_pass_only_outside_the_itin_groups():
         assert check.identifiers(itin), itin
 
 
+def test_an_authors_address_passes_only_in_a_third_party_license_text(tmp_path):
+    line = "Written by Someone <someone@university" + ".edu>\n"
+    tree = _tree(tmp_path, {"windows/licenses/A.txt": line, "src/a.py": NOTICE + "# " + line})
+    assert check.check_tree(tree) == ["src/a.py:4: an e-mail address"]
+
+
 def test_an_exported_tree_is_checked_whole(tmp_path):
     # what a development checkout keeps out of sight (out/, tmp/, build/) is in an archive's tree
     tree = _tree(tmp_path, {"out/pii-rules.json": "{}", "tmp/real.pdf": b"%PDF", "build/notes.md": "x\n",
@@ -205,6 +212,48 @@ def test_the_manifest_names_what_the_constraints_pin():
         "eigen-1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip"}
 
 
+def _package_with_texts(bundle, manifest):
+    """A made-up package that holds every text the manifest says a component brings itself."""
+    for c in manifest["components"]:
+        for t in c.get("texts", []):
+            at = bundle / "licenses" / t["at"]
+            if not t.get("from") and not (ROOT / "windows" / "licenses" / t["at"]).is_file():
+                at.parent.mkdir(parents=True, exist_ok=True)
+                with open(at, "a", encoding="utf-8") as f:
+                    f.write(t["says"] + "\n")
+    (bundle / "THIRD-PARTY-NOTICES.txt").write_text("the packages\n", encoding="utf-8")
+    return bundle
+
+
+def test_the_text_of_every_built_in_part_is_in_the_package_or_the_build_stops(tmp_path):
+    manifest = build.load_manifest()
+    bundle = _package_with_texts(tmp_path / "bundle", manifest)
+    with pytest.raises(build.BuildStop, match="Expat 2.8.5 in Python"):
+        build.check_texts(manifest, bundle)
+    build.add_texts(manifest, bundle, build.WINDOWS)
+    build.check_texts(manifest, bundle)
+    notices = (bundle / "THIRD-PARTY-NOTICES.txt").read_text(encoding="utf-8")
+    for named in (r"Expat 2.8.5 (licenses\Python\Expat.txt)", "mpdecimal 4.0.0", "the Rubik font", "HarfBuzz"):
+        assert named in notices, named
+    held = bundle / "licenses" / "OpenCV" / "Rubik-OFL-1.1.txt"
+    for text in ("", "another text"):
+        held.write_text(text)
+        with pytest.raises(build.BuildStop, match="the Rubik font in OpenCV"):
+            build.check_texts(manifest, bundle)
+    held.unlink()
+    with pytest.raises(build.BuildStop, match="the Rubik font in OpenCV"):
+        build.check_texts(manifest, bundle)
+
+
+def test_the_build_stops_on_a_library_in_opencv_with_no_text_named():
+    # as the Windows package of 1.0.0rc3 says it
+    said = ("    3rdparty dependencies:       ittnotify libprotobuf libjpeg-turbo libwebp libpng libtiff libopenjp2 "
+            "zlib libharfbuzz libclapack ipphal ippiw ippicv\n\n  OpenCV modules:\n")
+    build.check_opencv_parts(build.load_manifest(), said)
+    with pytest.raises(build.BuildStop, match=r"\['libnew'\]"):
+        build.check_opencv_parts(build.load_manifest(), said.replace("zlib", "zlib libnew"))
+
+
 def test_the_versions_shipped_must_be_the_manifests():
     manifest = build.load_manifest()
     found = {c["probe"]: c["version"] for c in manifest["components"] if c.get("probe")}
@@ -229,6 +278,11 @@ def test_every_native_file_belongs_to_a_component_and_ffmpeg_never(tmp_path):
     with pytest.raises(build.BuildStop, match=r"never to ship: \['cv2/opencv_videoio_ffmpeg510_64.dll'\].*"
                                               r"names: \['mystery.dll'\]"):
         build.native_inventory(build.load_manifest(), internal)
+    # Pillow's part that draws text has LGPL code in it and is never used
+    (internal / "PIL").mkdir()
+    (internal / "PIL" / "_imagingft.cp313-win_amd64.pyd").write_bytes(b"x")
+    with pytest.raises(build.BuildStop, match=r"never to ship: \['PIL/_imagingft"):
+        build.native_inventory(build.load_manifest(), internal)
 
 
 # the native files the last Windows build shipped (a digest in a name as HASH)
@@ -246,7 +300,15 @@ PIL/_avif.cp313-win_amd64.pyd PIL/_imaging.cp313-win_amd64.pyd pyclipper/_pyclip
 pyexpat.pyd pymupdf/_extra.pyd pymupdf/_mupdf.pyd pymupdf/mupdfcpp64.dll pypdfium2_raw/pdfium.dll python3.dll
 python313.dll select.pyd shapely/_geos.cp313-win_amd64.pyd shapely/lib.cp313-win_amd64.pyd
 Shapely.libs/geos-HASH.dll Shapely.libs/geos_c-HASH.dll Shapely.libs/msvcp140-HASH.dll unicodedata.pyd
-vcruntime140.dll vcruntime140_1.dll yaml/_yaml.cp313-win_amd64.pyd""".split()
+vcruntime140.dll vcruntime140_1.dll yaml/_yaml.cp313-win_amd64.pyd
+PIL/_imagingcms.cp313-win_amd64.pyd PIL/_imagingmath.cp313-win_amd64.pyd
+PIL/_imagingtk.cp313-win_amd64.pyd PIL/_webp.cp313-win_amd64.pyd
+numpy/_core/_operand_flag_tests.cp313-win_amd64.pyd numpy/_core/_rational_tests.cp313-win_amd64.pyd
+numpy/_core/_struct_ufunc_tests.cp313-win_amd64.pyd numpy/_core/_umath_tests.cp313-win_amd64.pyd
+numpy/random/_bounded_integers.cp313-win_amd64.pyd numpy/random/_generator.cp313-win_amd64.pyd
+numpy/random/_mt19937.cp313-win_amd64.pyd numpy/random/_pcg64.cp313-win_amd64.pyd
+numpy/random/_philox.cp313-win_amd64.pyd numpy/random/_sfc64.cp313-win_amd64.pyd
+numpy/random/bit_generator.cp313-win_amd64.pyd shapely/_geometry_helpers.cp313-win_amd64.pyd""".split()
 
 
 def _internal(tmp_path, names):
@@ -434,6 +496,27 @@ def _manifest(tmp_path, archive_bytes):
         {"name": "Delta", "version": "4.0", "license": "MIT", "upstream": "https://example.org/delta"},
         {"name": "Epsilon", "version": "5.0", "license": "MPL-2.0", "pending": "its source from example.org",
          "upstream": "https://example.org/epsilon"}]}
+
+
+def test_a_source_zip_made_of_installed_files_is_the_same_from_every_build(tmp_path):
+    """The Windows and the Linux package are offered on one page: one name there has one checksum,
+    whatever the files' dates, their modes and the order they are found in."""
+    manifest = {"components": [{"name": "gamma", "version": "3.0", "license": "MPL-2.0", "from_venv": "gamma",
+                                "upstream": "x"}]}
+    zips = []
+    for n, (date, mode) in enumerate(((1_600_000_000, 0o644), (1_700_000_000, 0o600))):
+        files = []
+        for name in ("a.py", "b.py"):
+            f = tmp_path / str(n) / name
+            f.parent.mkdir(exist_ok=True)
+            f.write_text(f"print({name!r})\n")
+            f.chmod(mode)
+            os.utime(f, (date, date))
+            files.append([f"gamma/{name}", str(f)])
+        folder, _ = build.release(tmp_path / f"out{n}", "1.0.0rc1", "c0ffee", None, None, manifest,
+                                  files_of=lambda name, files=files[::-1] if n else files: files)
+        zips.append((folder / "gamma-3.0-source.zip").read_bytes())
+    assert zips[0] == zips[1]
 
 
 def test_the_release_folder_holds_each_source_or_names_what_it_lacks(tmp_path):
@@ -625,4 +708,4 @@ def test_the_sdist_and_the_wheel_say_agpl_and_carry_the_license_documents(tmp_pa
             assert f"License-File: {f}" in text, f
     for f in ("LICENSE", "LICENSING.md", "legal/ADDITIONAL-TERMS.md", "legal/NOTICE.md"):
         assert any(n.endswith(f".dist-info/licenses/{f}") for n in wnames), f
-    assert "Version: 1.0.0rc3" in wmeta
+    assert "Version: 1.0.0rc6" in wmeta

@@ -1,0 +1,462 @@
+{
+ "about": "The native and copyleft components inside ytax-paperwork's Linux package, at the versions linux/build.py checks it ships. 'archive': its source is offered beside the package (build.py --sources verifies the file by sha256 and puts it in the release folder); 'from_venv': build.py writes a source zip of the package's own files, from the build venv; otherwise 'upstream' names the exact source. 'pending': its source is not beside the package yet (the release lacks it, unless build.py --allow-pending names it). 'files': the package's native files that are this component's (paths under _internal, a folder at a time). 'debian': a library taken from the build's Debian 11, by its package, at that version. 'sdist': built from that source distribution. 'texts': as in windows/third-party-sources.json; 'source': where that text stands in the source built from, 'sbom': the name and version Python's own list gives the part. linux/SOURCES.md is rendered from this file (linux/build.py --sources-md).",
+ "components": [
+  {
+   "name": "MuPDF",
+   "version": "1.28.2",
+   "probe": "mupdf",
+   "license": "AGPL-3.0-or-later",
+   "in": "PyMuPDF 1.28.2 (pymupdf/libmupdf.so.28.2, libmupdfcpp.so.28.2)",
+   "archive": "mupdf-1.28.2-source.tar.gz",
+   "sha256": "44075a84e329db55b9bef5f342a70fd26d69e48ad1d33cb89d9664581c641156",
+   "upstream": "https://mupdf.com/downloads/archive/mupdf-1.28.2-source.tar.gz (the archive PyMuPDF 1.28.2's setup.py builds from, its thirdparty/ libraries included)",
+   "files": []
+  },
+  {
+   "name": "PyMuPDF",
+   "version": "1.28.2",
+   "probe": "pymupdf",
+   "license": "AGPL-3.0-or-later",
+   "in": "pymupdf/ (_mupdf.so, _extra.so, libmupdf.so.28.2, libmupdfcpp.so.28.2)",
+   "archive": "pymupdf-1.28.2-source.tar.gz",
+   "sha256": "5747b3907c213185e4cb9d9ad6e0ed415392ce017c3f7edc176b289d0c5e91bc",
+   "upstream": "https://pypi.org/project/PyMuPDF/1.28.2/ (its source distribution pymupdf-1.28.2.tar.gz, repacked with its files unchanged)",
+   "files": [
+    "pymupdf/*"
+   ]
+  },
+  {
+   "name": "GEOS",
+   "version": "3.14.1",
+   "probe": "geos",
+   "license": "LGPL-2.1-or-later",
+   "in": "Shapely 2.2.0 (shapely.libs/libgeos-*.so.3.14.1, libgeos_c-*.so.1.20.5), shared libraries that can be replaced",
+   "archive": "geos-3.14.1.tar.bz2",
+   "sha256": "3c20919cda9a505db07b5216baa980bacdaa0702da715b43f176fb07eff7e716",
+   "upstream": "https://download.osgeo.org/geos/geos-3.14.1.tar.bz2",
+   "files": [
+    "shapely.libs/libgeos-*.so.*",
+    "shapely.libs/libgeos_c-*.so.*"
+   ]
+  },
+  {
+   "name": "certifi",
+   "version": "2026.10.23",
+   "probe": "dist:certifi",
+   "license": "MPL-2.0",
+   "in": "certifi/ (Python, compiled into the program's archive; cacert.pem)",
+   "from_venv": "certifi",
+   "upstream": "https://pypi.org/project/certifi/2026.10.23/",
+   "files": []
+  },
+  {
+   "name": "tqdm",
+   "version": "4.70.1",
+   "probe": "dist:tqdm",
+   "license": "MPL-2.0 AND MIT",
+   "in": "tqdm/ (Python, compiled into the program's archive)",
+   "from_venv": "tqdm",
+   "upstream": "https://pypi.org/project/tqdm/4.70.1/",
+   "files": []
+  },
+  {
+   "name": "PDFium",
+   "version": "7869",
+   "probe": "pdfium",
+   "license": "BSD-3-Clause AND Apache-2.0",
+   "in": "pypdfium2 5.9.0 (pypdfium2_raw/libpdfium.so, the pdfium-binaries build of chromium/7869)",
+   "upstream": "https://pdfium.googlesource.com/pdfium/+/refs/heads/chromium/7869 and https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F7869",
+   "files": [
+    "pypdfium2_raw/*"
+   ]
+  },
+  {
+   "name": "OpenCV",
+   "version": "5.1.0",
+   "probe": "opencv",
+   "license": "Apache-2.0; what is compiled into it permissive, each under its own license: libjpeg-turbo, libpng, libtiff, libwebp, OpenJPEG, zlib, HarfBuzz, Protocol Buffers, FlatBuffers, MLAS and others, and the Rubik font (OFL-1.1): THIRD-PARTY-NOTICES.txt names each and its text",
+   "in": "cv2/cv2.abi3.so, built by linux/build.py from the source distribution of opencv-python 5.1.0.95 without FFmpeg, Qt, OpenBLAS and the other parts of its ready-made Linux wheel",
+   "sdist": "opencv-python==5.1.0.95",
+   "sdist_sha256": "3d4a901a458e9503c92610f237850cfc970c66b3f1cc94f45f2942715280ebab",
+   "upstream": "https://pypi.org/project/opencv-python/5.1.0.95/ (opencv-python-5.1.0.95.tar.gz, sha256 3d4a901a458e9503c92610f237850cfc970c66b3f1cc94f45f2942715280ebab), which holds OpenCV 5.1.0 and its third-party sources",
+   "files": [
+    "cv2/*"
+   ],
+   "texts": [
+    {
+     "part": "HarfBuzz",
+     "at": "OpenCV/HarfBuzz.txt",
+     "says": "HarfBuzz is licensed",
+     "from": "OpenCV/HarfBuzz.txt",
+     "cv2": [
+      "libharfbuzz"
+     ],
+     "source": "3rdparty/harfbuzz/COPYING"
+    },
+    {
+     "part": "the Rubik font",
+     "at": "OpenCV/Rubik-OFL-1.1.txt",
+     "says": "SIL Open Font License, Version 1.1",
+     "from": "OpenCV/Rubik-OFL-1.1.txt",
+     "source": "modules/imgproc/fonts/Rubik_OFL.txt"
+    },
+    {
+     "part": "DLPack",
+     "at": "OpenCV/DLPack.txt",
+     "says": "Apache License",
+     "from": "OpenCV/DLPack.txt",
+     "source": "3rdparty/dlpack/LICENSE"
+    },
+    {
+     "part": "Berkeley SoftFloat",
+     "at": "OpenCV/SoftFloat.txt",
+     "says": "John R. Hauser",
+     "from": "OpenCV/SoftFloat.txt",
+     "source": "modules/core/3rdparty/SoftFloat/COPYING.txt"
+    },
+    {
+     "part": "Annoy",
+     "at": "OpenCV/Annoy.txt",
+     "says": "Spotify",
+     "from": "OpenCV/Annoy.txt",
+     "source": "modules/features/3rdparty/annoy/LICENSE"
+    },
+    {
+     "part": "chi_table.h",
+     "at": "OpenCV/chi-table.txt",
+     "says": "Per-Erik Forssen",
+     "from": "OpenCV/chi-table.txt",
+     "source": "modules/features/3rdparty/mscr/chi_table_LICENSE.txt"
+    },
+    {
+     "part": "Protocol Buffers",
+     "at": "opencv_python-5.1.0.95/built-in/protobuf/LICENSE",
+     "says": "Google",
+     "cv2": [
+      "libprotobuf"
+     ]
+    },
+    {
+     "part": "FlatBuffers",
+     "at": "opencv_python-5.1.0.95/built-in/flatbuffers/LICENSE.txt",
+     "says": "Apache License"
+    },
+    {
+     "part": "libjpeg-turbo",
+     "at": "opencv_python-5.1.0.95/built-in/libjpeg-turbo/LICENSE.md",
+     "says": "libjpeg-turbo",
+     "cv2": [
+      "libjpeg-turbo"
+     ]
+    },
+    {
+     "part": "libwebp",
+     "at": "opencv_python-5.1.0.95/built-in/libwebp/COPYING",
+     "says": "Google",
+     "cv2": [
+      "libwebp"
+     ]
+    },
+    {
+     "part": "libpng",
+     "at": "opencv_python-5.1.0.95/built-in/libpng/LICENSE",
+     "says": "PNG Reference Library",
+     "cv2": [
+      "libpng"
+     ]
+    },
+    {
+     "part": "libtiff",
+     "at": "opencv_python-5.1.0.95/built-in/libtiff/LICENSE.md",
+     "says": "Sam Leffler",
+     "cv2": [
+      "libtiff"
+     ]
+    },
+    {
+     "part": "OpenJPEG",
+     "at": "opencv_python-5.1.0.95/built-in/openjpeg/LICENSE",
+     "says": "Universite catholique de Louvain",
+     "cv2": [
+      "libopenjp2"
+     ]
+    },
+    {
+     "part": "zlib",
+     "at": "opencv_python-5.1.0.95/built-in/zlib/LICENSE",
+     "says": "Jean-loup Gailly",
+     "cv2": [
+      "zlib"
+     ]
+    },
+    {
+     "part": "MLAS",
+     "at": "opencv_python-5.1.0.95/built-in/mlas/LICENSE",
+     "says": "Microsoft"
+    },
+    {
+     "part": "QUIRC",
+     "at": "opencv_python-5.1.0.95/cv2/LICENSE-3RD-PARTY.txt",
+     "says": "QUIRC library is redistributed"
+    },
+    {
+     "part": "KAZE",
+     "at": "opencv_python-5.1.0.95/cv2/LICENSE-3RD-PARTY.txt",
+     "says": "KAZE Features library is redistributed"
+    },
+    {
+     "part": "AKAZE",
+     "at": "opencv_python-5.1.0.95/cv2/LICENSE-3RD-PARTY.txt",
+     "says": "AKAZE Features library is redistributed"
+    }
+   ]
+  },
+  {
+   "name": "ONNX Runtime",
+   "version": "1.30.0",
+   "probe": "onnxruntime",
+   "license": "MIT (Eigen, compiled into it, MPL-2.0: see Eigen)",
+   "in": "onnxruntime 1.30.0 (onnxruntime/capi/*.so)",
+   "upstream": "https://github.com/microsoft/onnxruntime/tree/v1.30.0",
+   "files": [
+    "onnxruntime/capi/*"
+   ]
+  },
+  {
+   "name": "Eigen",
+   "version": "commit 1d8b82b0740839c0de7f1242a3585e3390ff5f33, the one ONNX Runtime 1.30.0 builds with",
+   "license": "MPL-2.0",
+   "in": "compiled into onnxruntime/capi (licenses/onnxruntime-1.30.0/onnxruntime/ThirdPartyNotices.txt)",
+   "archive": "eigen-1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip",
+   "sha256": "6a60d76351f97132669daeeb721d6bf14b008101883ad2d687a3201c5c461eb0",
+   "upstream": "https://github.com/eigen-mirror/eigen/archive/1d8b82b0740839c0de7f1242a3585e3390ff5f33/eigen-1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip (the URL onnxruntime v1.30.0's cmake/deps.txt names; its SHA-1 matches the one pinned there, 05b19b49e6fbb91246be711d801160528c135e34)",
+   "files": []
+  },
+  {
+   "name": "Shapely",
+   "version": "2.2.0",
+   "probe": "dist:shapely",
+   "license": "BSD-3-Clause",
+   "in": "shapely/*.so",
+   "upstream": "https://pypi.org/project/shapely/2.2.0/",
+   "files": [
+    "shapely/*"
+   ]
+  },
+  {
+   "name": "NumPy and OpenBLAS",
+   "version": "2.5.5",
+   "probe": "dist:numpy",
+   "license": "BSD-3-Clause; OpenBLAS and LAPACK BSD-3-Clause; the GCC Fortran runtime in it GPL-3.0-or-later WITH GCC-exception-3.1",
+   "in": "numpy/**/*.so and numpy.libs/libscipy_openblas64_-*.so (OpenBLAS, with LAPACK and GCC's Fortran runtime compiled into it)",
+   "upstream": "https://pypi.org/project/numpy/2.5.5/ and https://github.com/OpenMathLib/OpenBLAS",
+   "files": [
+    "numpy/_core/*",
+    "numpy/fft/*",
+    "numpy/linalg/*",
+    "numpy/random/*",
+    "numpy.libs/*"
+   ]
+  },
+  {
+   "name": "Pillow",
+   "version": "12.3.0",
+   "probe": "dist:pillow",
+   "license": "MIT-CMU; its bundled image libraries under their own licenses (licenses/pillow-12.3.0/), all permissive: Zstandard by its BSD choice, liblzma 0BSD",
+   "in": "PIL/*.so and pillow.libs/ (libjpeg-turbo, libtiff, OpenJPEG, libwebp, libavif with libaom, dav1d and libyuv in it, libxcb, libXau, liblzma, Zstandard); without its FreeType, Little CMS and Tk parts",
+   "upstream": "https://pypi.org/project/pillow/12.3.0/",
+   "files": [
+    "PIL/*",
+    "pillow.libs/*"
+   ]
+  },
+  {
+   "name": "Python and its extension modules",
+   "version": "3.13.16",
+   "probe": "python",
+   "license": "PSF-2.0; what is compiled into it permissive: Expat MIT, mpdecimal BSD-2-Clause and others (THIRD-PARTY-NOTICES.txt names each and its text)",
+   "in": "libpython3.13.so.1.0 and the standard library's extension modules (python3.13/lib-dynload/); without ssl, hashlib's OpenSSL part, readline, curses, Tk, dbm and sqlite3",
+   "upstream": "https://www.python.org/ftp/python/3.13.16/Python-3.13.16.tar.xz (sha256 f4b1bfb3c79b5bb11b8d228a12504163b4c0dab4d679828d8f5f26b6cb6ab35d), built by linux/Containerfile",
+   "files": [
+    "libpython3.13.so.1.0",
+    "libpython3.so",
+    "python3.13/lib-dynload/*"
+   ],
+   "texts": [
+    {
+     "part": "Expat 2.8.5",
+     "at": "Python/Expat.txt",
+     "says": "Expat maintainers",
+     "from": "Python/Expat.txt",
+     "source": "Modules/expat/COPYING",
+     "sbom": "expat 2.8.5"
+    },
+    {
+     "part": "mpdecimal 2.5.1",
+     "at": "Python/mpdecimal-2.5.1.txt",
+     "says": "Copyright (c) 2008-2020 Stefan Krah",
+     "from": "Python/mpdecimal-2.5.1.txt",
+     "source": "Modules/_decimal/libmpdec/mpdecimal.h",
+     "sbom": "mpdecimal 2.5.1"
+    },
+    {
+     "part": "HACL* (hashing)",
+     "at": "Python/HACL-star.txt",
+     "says": "HACL* Contributors",
+     "from": "Python/HACL-star.txt",
+     "source": "Modules/_hacl/Hacl_Hash_SHA2.c",
+     "sbom": "hacl-star bb3d0dc8d9d15a5cd51094d5b69e70aa09005ff0"
+    },
+    {
+     "part": "BLAKE2 (libb2 0.98.1)",
+     "at": "Python/BLAKE2.txt",
+     "says": "Samuel Neves",
+     "from": "Python/BLAKE2.txt",
+     "source": "Modules/_blake2/impl/blake2b.c",
+     "sbom": "libb2 0.98.1"
+    },
+    {
+     "part": "mimalloc",
+     "at": "Python/incorporated-software.rst",
+     "says": "Copyright (c) 2018-2021 Microsoft Corporation, Daan Leijen",
+     "from": "Python/incorporated-software.rst",
+     "source": "Doc/license.rst"
+    },
+    {
+     "part": "Mersenne Twister",
+     "at": "Python/incorporated-software.rst",
+     "says": "Makoto Matsumoto"
+    },
+    {
+     "part": "sockets",
+     "at": "Python/incorporated-software.rst",
+     "says": "WIDE Project"
+    },
+    {
+     "part": "SipHash24",
+     "at": "Python/incorporated-software.rst",
+     "says": "Marek Majkowski"
+    },
+    {
+     "part": "strtod and dtoa",
+     "at": "Python/incorporated-software.rst",
+     "says": "David M. Gay"
+    },
+    {
+     "part": "cfuhash",
+     "at": "Python/incorporated-software.rst",
+     "says": "Don Owens"
+    },
+    {
+     "part": "asyncio, from uvloop",
+     "at": "Python/incorporated-software.rst",
+     "says": "MagicStack"
+    },
+    {
+     "part": "Global Unbounded Sequences",
+     "at": "Python/incorporated-software.rst",
+     "says": "Jeffrey Roberson"
+    },
+    {
+     "part": "Unicode Character Database",
+     "at": "Python/incorporated-software.rst",
+     "says": "Unicode"
+    }
+   ]
+  },
+  {
+   "name": "Other Python packages with compiled parts",
+   "version": "",
+   "license": "pyclipper MIT (Clipper BSL-1.0); PyYAML MIT; charset-normalizer MIT; cryptography Apache-2.0 OR BSD-3-Clause (OpenSSL 4.0, Apache-2.0, compiled into it); cffi MIT",
+   "in": "pyclipper/, yaml/, charset_normalizer/, cryptography/, _cffi_backend",
+   "upstream": "each package's page on PyPI, at the version in BUILD-ENVIRONMENT.txt",
+   "files": [
+    "pyclipper/*",
+    "yaml/*",
+    "charset_normalizer/*",
+    "cryptography/hazmat/bindings/*",
+    "_cffi_backend.*"
+   ]
+  },
+  {
+   "name": "zlib",
+   "version": "1:1.2.11.dfsg-2+deb11u2",
+   "license": "Zlib",
+   "in": "libz.so.1, from Debian 11's package zlib1g",
+   "debian": "zlib1g",
+   "upstream": "https://sources.debian.org/src/zlib/1:1.2.11.dfsg-2+deb11u2/",
+   "files": [
+    "libz.so.1"
+   ]
+  },
+  {
+   "name": "bzip2",
+   "version": "1.0.8-4",
+   "license": "bzip2-1.0.6 (BSD-style)",
+   "in": "libbz2.so.1.0, from Debian 11's package libbz2-1.0",
+   "debian": "libbz2-1.0",
+   "upstream": "https://sources.debian.org/src/bzip2/1.0.8-4/",
+   "files": [
+    "libbz2.so.1.0"
+   ]
+  },
+  {
+   "name": "liblzma",
+   "version": "5.2.5-2.1~deb11u1",
+   "license": "public domain",
+   "in": "liblzma.so.5, from Debian 11's package liblzma5",
+   "debian": "liblzma5",
+   "upstream": "https://sources.debian.org/src/xz-utils/5.2.5-2.1~deb11u1/",
+   "files": [
+    "liblzma.so.5"
+   ]
+  },
+  {
+   "name": "libffi",
+   "version": "3.3-6",
+   "license": "MIT",
+   "in": "libffi.so.7, from Debian 11's package libffi7",
+   "debian": "libffi7",
+   "upstream": "https://sources.debian.org/src/libffi/3.3-6/",
+   "files": [
+    "libffi.so.7"
+   ]
+  },
+  {
+   "name": "libuuid",
+   "version": "2.36.1-8+deb11u2",
+   "license": "BSD-3-Clause",
+   "in": "libuuid.so.1, from Debian 11's package libuuid1",
+   "debian": "libuuid1",
+   "upstream": "https://sources.debian.org/src/util-linux/2.36.1-8+deb11u2/",
+   "files": [
+    "libuuid.so.1"
+   ]
+  },
+  {
+   "name": "PyInstaller bootloader",
+   "version": "6.16.0",
+   "license": "GPL-2.0-or-later WITH Bootloader-exception",
+   "in": "ytax-paperwork and ytax-paperwork-gui (the exception lets them be shipped with any program)",
+   "upstream": "https://github.com/pyinstaller/pyinstaller/tree/v6.16.0/bootloader",
+   "files": []
+  }
+ ],
+ "never": [
+  "*ffmpeg*",
+  "*libav[cfud]*",
+  "*libsw[sr]*",
+  "*libqt*",
+  "*libquadmath*",
+  "*libgfortran*",
+  "*libssl*",
+  "*libcrypto*",
+  "*libreadline*",
+  "*libgdbm*",
+  "*libstdc++*",
+  "*libgcc_s*",
+  "*libfreetype*",
+  "*libfribidi*",
+  "*_imagingft*"
+ ]
+}

@@ -12,4 +12,4 @@ import os
 # the program was started with does not turn it on.
 os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
-__version__ = "1.0.0rc3"
+__version__ = "1.0.0rc6"

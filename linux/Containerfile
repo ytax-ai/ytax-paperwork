@@ -1,0 +1,22 @@
+# Copyright (c) 2026 TRIPLE J AI LLC
+# SPDX-License-Identifier: AGPL-3.0-only
+# Contains original software from the ytax project.
+# See LICENSING.md and legal/ADDITIONAL-TERMS.md at the root of this distribution.
+#
+# Where linux/build.py builds: Debian 11 (GNU C library 2.31) with its compilers, by digest, and the Python
+# the Windows package has, built from python.org's own source, checked by the sha256 its release page
+# gives. The image's own Python (3.13.6) is not used. readline, gdbm, curses, Tk and SQLite are not
+# built at all; ssl is, for pip to fetch the pinned packages, and the package leaves it out.
+FROM docker.io/library/python@sha256:34be3da09466d80578ab6a3bf758f13d5972712451b056009bf75ab961cedbef
+ARG JOBS=8
+ADD --checksum=sha256:f4b1bfb3c79b5bb11b8d228a12504163b4c0dab4d679828d8f5f26b6cb6ab35d https://www.python.org/ftp/python/3.13.16/Python-3.13.16.tar.xz /usr/src/
+RUN mkdir /usr/src/python \
+ && tar -xJf /usr/src/Python-3.13.16.tar.xz -C /usr/src/python --strip-components=1 \
+ && cp -r /usr/src/python /tmp/python && cd /tmp/python \
+ && ./configure --prefix=/opt/python --enable-shared --enable-optimizations \
+      LDFLAGS="-Wl,-rpath,/opt/python/lib,--strip-all" \
+      py_cv_module_readline=n/a py_cv_module__gdbm=n/a py_cv_module__dbm=n/a py_cv_module__curses=n/a \
+      py_cv_module__curses_panel=n/a py_cv_module__tkinter=n/a py_cv_module__sqlite3=n/a \
+ && make -j "$JOBS" && make install \
+ && rm -r /tmp/python
+ENV PATH=/opt/python/bin:/usr/bin:/bin
